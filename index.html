@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>FlowSync Finance</title>
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#020617">
+  <meta name="theme-color" content="#0B0F17">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js CDN -->
@@ -18,7 +18,7 @@
       height: 5px;
     }
     ::-webkit-scrollbar-track {
-      background: rgba(2, 6, 23, 0.7);
+      background: rgba(11, 15, 23, 0.7);
     }
     ::-webkit-scrollbar-thumb {
       background: rgba(30, 41, 59, 0.9);
@@ -27,17 +27,26 @@
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(51, 65, 85, 1);
     }
+    /* Hide scrollbar for Chrome, Safari and Opera */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    /* Hide scrollbar for IE, Edge and Firefox */
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
+<body class="bg-[#0B0F17] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500/30">
 
   <!-- Header -->
-  <header class="p-4 border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-20 flex justify-between items-center">
+  <header class="p-4 border-b border-slate-800/80 bg-[#0B0F17]/90 backdrop-blur-xl sticky top-0 z-20 flex justify-between items-center shadow-lg shadow-black/20">
     <div>
-      <h1 class="text-lg font-bold bg-gradient-to-r from-blue-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent">FlowSync</h1>
+      <h1 class="text-lg font-extrabold bg-gradient-to-r from-blue-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent tracking-tight">FlowSync</h1>
       <p class="text-xs text-slate-400" id="txCount">Memuat data...</p>
     </div>
-    <button onclick="fetchDataFromSheets(true)" id="btnRefresh" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-xs font-medium rounded-xl border border-slate-800 flex items-center gap-1.5 transition text-slate-200">
+    <button onclick="fetchDataFromSheets(true)" id="btnRefresh" class="px-3.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-xs font-semibold rounded-xl border border-slate-800 flex items-center gap-1.5 transition text-slate-200 shadow-sm">
       <span id="refreshIcon" class="inline-block transition-transform text-sm">🔄</span>
       <span id="refreshText">Refresh</span>
     </button>
@@ -47,19 +56,22 @@
   <main class="p-4 flex-1 max-w-md mx-auto w-full space-y-4">
 
     <!-- 1. Struktur Kartu Utama (Hero Balance & Multi-Bank Breakdown) -->
-    <section class="bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 p-4 rounded-2xl border border-slate-800 shadow-xl space-y-3.5">
+    <section class="bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-[#0e172a] p-4 rounded-2xl border border-slate-800/80 shadow-2xl backdrop-blur-xl space-y-3.5">
       
       <!-- Total Saldo Likuid (Paling Atas) -->
       <div>
         <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1">
-          <span class="tracking-wide uppercase text-[10px] font-semibold text-slate-400">Total Saldo Likuid</span>
-          <span class="text-[10px] text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-full border border-slate-700/60">Mandiri + BRI</span>
+          <span class="tracking-wider uppercase text-[10px] font-semibold text-slate-400 flex items-center gap-1">
+            <span>💳</span>
+            <span>Total Saldo Likuid</span>
+          </span>
+          <span class="text-[10px] text-slate-400 bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-700/60 font-medium">Mandiri + BRI</span>
         </div>
         <div class="flex items-baseline justify-between flex-wrap gap-2">
           <h2 id="saldoTotalVal" class="text-3xl font-extrabold text-white tracking-tight">Rp 0</h2>
           
           <!-- Badge Net Flow -->
-          <div id="netFlowBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300">
+          <div id="netFlowBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 shadow-sm">
             <span class="text-[10px] text-slate-400 uppercase font-medium">Net Flow:</span>
             <span id="netFlowVal" class="font-bold">Rp 0</span>
           </div>
@@ -68,36 +80,44 @@
 
       <!-- Sub-Kartu Saldo Terpisah (Mandiri vs BRI) -->
       <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-        <!-- Kartu Bank Mandiri -->
-        <div class="bg-gradient-to-br from-amber-950/25 to-slate-900/90 border border-amber-600/30 p-3 rounded-xl flex flex-col justify-between shadow-sm">
+        <!-- Kartu Bank Mandiri (Dapat diklik untuk quick-filter) -->
+        <div onclick="setBankFilter(currentBankFilter === 'mandiri' ? 'all' : 'mandiri')" id="heroCardMandiri"
+          class="bg-gradient-to-br from-amber-950/25 via-slate-900/90 to-slate-950 border border-amber-600/30 hover:border-amber-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group">
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5 font-semibold text-amber-400">
               <span class="text-sm">🏛️</span>
               <span class="tracking-wide">Mandiri</span>
             </div>
-            <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono">Livin'</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">Livin'</span>
           </div>
-          <p id="saldoMandiriVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
+          <div class="flex items-baseline justify-between">
+            <p id="saldoMandiriVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
+            <span id="heroMandiriBadge" class="text-[9px] text-amber-400/80 group-hover:text-amber-300 transition-opacity opacity-0 group-hover:opacity-100">Filter ▾</span>
+          </div>
         </div>
 
-        <!-- Kartu Bank BRI -->
-        <div class="bg-gradient-to-br from-blue-950/25 to-slate-900/90 border border-blue-600/30 p-3 rounded-xl flex flex-col justify-between shadow-sm">
+        <!-- Kartu Bank BRI (Dapat diklik untuk quick-filter) -->
+        <div onclick="setBankFilter(currentBankFilter === 'bri' ? 'all' : 'bri')" id="heroCardBRI"
+          class="bg-gradient-to-br from-blue-950/25 via-slate-900/90 to-slate-950 border border-blue-600/30 hover:border-blue-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group">
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5 font-semibold text-blue-400">
               <span class="text-sm">🔵</span>
               <span class="tracking-wide">BRImo</span>
             </div>
-            <span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20 font-mono">BRI</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono">BRI</span>
           </div>
-          <p id="saldoBRIVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
+          <div class="flex items-baseline justify-between">
+            <p id="saldoBRIVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
+            <span id="heroBRIBadge" class="text-[9px] text-blue-400/80 group-hover:text-blue-300 transition-opacity opacity-0 group-hover:opacity-100">Filter ▾</span>
+          </div>
         </div>
       </div>
 
       <!-- Tombol Ringkasan Interaktif (Grid 2 Kolom) -->
-      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-xs">
+      <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 text-xs">
         <!-- Kartu Total Masuk -->
         <button type="button" onclick="openDetailModal('PEMASUKAN')"
-          class="text-left bg-emerald-950/30 hover:bg-emerald-900/40 border border-emerald-900/50 hover:border-emerald-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-emerald-500">
+          class="text-left bg-gradient-to-br from-emerald-950/30 via-slate-900/90 to-slate-950 hover:from-emerald-950/45 border border-emerald-900/50 hover:border-emerald-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-sm">
           <div class="flex items-center justify-between">
             <span class="text-emerald-400 font-semibold flex items-center gap-1">Total Masuk</span>
             <span class="text-emerald-400/70 group-hover:text-emerald-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
@@ -108,7 +128,7 @@
 
         <!-- Kartu Total Keluar -->
         <button type="button" onclick="openDetailModal('PENGELUARAN')"
-          class="text-left bg-rose-950/30 hover:bg-rose-900/40 border border-rose-900/50 hover:border-rose-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-rose-500">
+          class="text-left bg-gradient-to-br from-rose-950/30 via-slate-900/90 to-slate-950 hover:from-rose-950/45 border border-rose-900/50 hover:border-rose-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-rose-500 shadow-sm">
           <div class="flex items-center justify-between">
             <span class="text-rose-400 font-semibold flex items-center gap-1">Total Keluar</span>
             <span class="text-rose-400/70 group-hover:text-rose-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
@@ -120,8 +140,46 @@
 
     </section>
 
+    <!-- Segmented Control / Chips Waktu Ergonomis (Time-Range Filter Bar) -->
+    <section class="space-y-1.5">
+      <div class="flex items-center justify-between px-1 text-xs">
+        <span class="font-semibold text-slate-400 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+          <span>⏱️</span>
+          <span>Filter Periode</span>
+        </span>
+        <span id="activeFilterBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-900/90 text-indigo-300 border border-indigo-900/50 font-medium shadow-sm">
+          Semua Bank • Semua Waktu
+        </span>
+      </div>
+
+      <!-- Horizontal scrollable pills with 44px min touch target -->
+      <div class="overflow-x-auto no-scrollbar flex items-center gap-2 py-1 -mx-1 px-1 touch-pan-x" id="timeFilterBar">
+        <button type="button" onclick="setTimeFilter('all')" id="timeFilterAll"
+          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95">
+          Semua
+        </button>
+        <button type="button" onclick="setTimeFilter('today')" id="timeFilterToday"
+          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          Hari Ini
+        </button>
+        <button type="button" onclick="setTimeFilter('7days')" id="timeFilter7Days"
+          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          7 Hari
+        </button>
+        <button type="button" onclick="setTimeFilter('this_month')" id="timeFilterThisMonth"
+          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          Bulan Ini
+        </button>
+        <button type="button" onclick="openMonthPickerModal()" id="timeFilterCustom"
+          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          <span>🗓️</span>
+          <span id="customPeriodBtnLabel">Pilih Rentang</span>
+        </button>
+      </div>
+    </section>
+
     <!-- 2. Form Input Manual Transaksi Baru (Pilihan Sumber Rekening) -->
-    <details class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden group shadow-lg">
+    <details class="bg-slate-900/70 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-xl backdrop-blur-xl">
       <summary class="p-3.5 text-xs font-semibold text-slate-300 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/40 transition">
         <span class="flex items-center gap-1.5">
           <span>➕</span>
@@ -137,13 +195,13 @@
           <div class="grid grid-cols-2 gap-2" id="sourceAccountToggle">
             <!-- Pilihan Livin' Mandiri -->
             <button type="button" onclick="selectSourceAccount('Livin\' by Mandiri')" id="btnSourceMandiri"
-              class="py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40">
+              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40">
               <span class="text-sm">🏛️</span>
               <span>Livin' Mandiri</span>
             </button>
             <!-- Pilihan BRImo -->
             <button type="button" onclick="selectSourceAccount('BRImo')" id="btnSourceBRI"
-              class="py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
+              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
               <span class="text-sm">🔵</span>
               <span>BRImo</span>
             </button>
@@ -154,11 +212,11 @@
         <div>
           <label class="block text-[11px] font-medium text-slate-400 mb-1">Catatan Transaksi:</label>
           <textarea id="notifInput" rows="2" placeholder="Contoh: Kopi Nako Rp 35.000 QRIS"
-            class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"></textarea>
+            class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
         </div>
 
         <button onclick="kirimTransaksi()" id="btnKirim"
-          class="w-full py-2.5 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 font-semibold rounded-xl text-xs text-white shadow-md transition active:scale-95">
+          class="w-full min-h-[44px] py-2.5 bg-gradient-to-r from-indigo-600 via-blue-600 to-blue-500 hover:from-indigo-500 hover:to-blue-400 font-semibold rounded-xl text-xs text-white shadow-lg shadow-indigo-600/20 transition active:scale-95">
           Simpan Transaksi ke Sheets
         </button>
         <p id="statusMsg" class="text-[11px] text-center hidden"></p>
@@ -166,7 +224,7 @@
     </details>
 
     <!-- 3. Section Diagram Donut Pengeluaran (Chart.js) & Pemisahan Komposisi per Bank -->
-    <section class="bg-gradient-to-br from-slate-900/90 to-slate-900/50 p-4 rounded-2xl border border-slate-800 shadow-lg space-y-3.5">
+    <section class="bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-slate-950/80 p-4 rounded-2xl border border-slate-800/80 shadow-xl space-y-3.5 backdrop-blur-xl">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Komposisi Pengeluaran</h3>
@@ -177,16 +235,16 @@
 
       <!-- Segmented Control / Tab Filter Sumber Bank -->
       <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800 text-xs">
-        <button type="button" onclick="setExpenseBankFilter('all')" id="tabBankAll"
-          class="py-1.5 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80">
+        <button type="button" onclick="setBankFilter('all')" id="tabBankAll"
+          class="min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80 active:scale-95">
           Semua Bank
         </button>
-        <button type="button" onclick="setExpenseBankFilter('mandiri')" id="tabBankMandiri"
-          class="py-1.5 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200">
+        <button type="button" onclick="setBankFilter('mandiri')" id="tabBankMandiri"
+          class="min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95">
           🏛️ Mandiri
         </button>
-        <button type="button" onclick="setExpenseBankFilter('bri')" id="tabBankBRI"
-          class="py-1.5 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200">
+        <button type="button" onclick="setBankFilter('bri')" id="tabBankBRI"
+          class="min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95">
           🔵 BRImo
         </button>
       </div>
@@ -201,7 +259,7 @@
       </div>
 
       <!-- Legend & Daftar Kategori Interaktif -->
-      <div class="space-y-1 pt-2 border-t border-slate-800">
+      <div class="space-y-1 pt-2 border-t border-slate-800/80">
         <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase font-semibold pb-1">
           <span id="categoryListHeaderTitle">Kategori (Klik untuk rincian)</span>
           <span>Nominal & %</span>
@@ -212,11 +270,14 @@
       </div>
     </section>
 
-    <!-- 4. Daftar 20 Transaksi Terbaru -->
+    <!-- 4. Daftar Riwayat Transaksi -->
     <section class="space-y-2">
-      <div class="flex justify-between items-center">
-        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">20 Transaksi Terbaru</h3>
-        <span class="text-[10px] text-slate-500">Live Feed</span>
+      <div class="flex justify-between items-center px-1">
+        <div>
+          <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider" id="feedSectionTitle">Riwayat Transaksi</h3>
+          <p class="text-[10px] text-slate-500" id="feedSubtitle">Berdasarkan filter aktif</p>
+        </div>
+        <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900/90 text-slate-400 border border-slate-800" id="feedCountBadge">0 Transaksi</span>
       </div>
       <div id="txList" class="space-y-2">
         <div class="p-4 text-center text-xs text-slate-500">Menghubungkan ke Google Sheets...</div>
@@ -228,8 +289,8 @@
       <summary class="p-3 text-[11px] text-slate-500 cursor-pointer select-none">Pengaturan Web App URL</summary>
       <div class="p-3 pt-0 space-y-2">
         <input type="password" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
-          class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200">
-        <button onclick="simpanUrl()" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300">
+          class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+        <button onclick="simpanUrl()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300 transition active:scale-95">
           Simpan URL
         </button>
       </div>
@@ -238,11 +299,11 @@
   </main>
 
   <!-- Modal Drill-Down (Total Masuk / Total Keluar) -->
-  <div id="drillDownModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleBackdropClick(event)">
-    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+  <div id="drillDownModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleBackdropClick(event)">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
       
       <!-- Modal Header -->
-      <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
+      <div class="p-4 border-b border-slate-800/80 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2">
             <span id="modalTypeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/60">Pemasukan</span>
@@ -262,9 +323,9 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="p-3 border-t border-slate-800 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
+      <div class="p-3 border-t border-slate-800/80 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
         <span id="modalFooterNote">FlowSync Detail</span>
-        <button onclick="closeDetailModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition">
+        <button onclick="closeDetailModal()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition active:scale-95">
           Tutup
         </button>
       </div>
@@ -273,11 +334,11 @@
   </div>
 
   <!-- Modal Rincian Transaksi per Kategori (Drill-Down Category) -->
-  <div id="categoryModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleCategoryBackdropClick(event)">
-    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+  <div id="categoryModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleCategoryBackdropClick(event)">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
       
       <!-- Modal Header -->
-      <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
+      <div class="p-4 border-b border-slate-800/80 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
             <span id="catModalBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-blue-950 text-blue-400 border border-blue-800/60">Kategori</span>
@@ -297,10 +358,110 @@
       </div>
 
       <!-- Modal Footer -->
-      <div class="p-3 border-t border-slate-800 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
+      <div class="p-3 border-t border-slate-800/80 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
         <span id="catModalFooterNote">Diurutkan dari pengeluaran terbesar</span>
-        <button onclick="closeCategoryModal()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition">
+        <button onclick="closeCategoryModal()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition active:scale-95">
           Tutup
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal Pemilih Rentang Waktu (Month-to-Month Picker) -->
+  <div id="monthPickerModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleMonthPickerBackdropClick(event)">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      
+      <!-- Modal Header -->
+      <div class="p-4 border-b border-slate-800/80 flex justify-between items-center bg-slate-900/95 sticky top-0 z-10">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">🗓️</span>
+          <div>
+            <h3 class="text-sm font-bold text-white">Pilih Rentang Periode</h3>
+            <p class="text-[11px] text-slate-400">Filter transaksi antar-bulan kalender</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeMonthPickerModal()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-sm">
+          ✕
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-4 space-y-4 text-xs">
+        
+        <!-- Bulan Mulai -->
+        <div class="space-y-1.5">
+          <label class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Mulai</label>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="startMonthSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+              <option value="0">Januari</option>
+              <option value="1">Februari</option>
+              <option value="2">Maret</option>
+              <option value="3">April</option>
+              <option value="4">Mei</option>
+              <option value="5">Juni</option>
+              <option value="6">Juli</option>
+              <option value="7">Agustus</option>
+              <option value="8">September</option>
+              <option value="9">Oktober</option>
+              <option value="10">November</option>
+              <option value="11">Desember</option>
+            </select>
+            <select id="startYearSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Bulan Akhir -->
+        <div class="space-y-1.5">
+          <label class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Akhir</label>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="endMonthSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+              <option value="0">Januari</option>
+              <option value="1">Februari</option>
+              <option value="2">Maret</option>
+              <option value="3">April</option>
+              <option value="4">Mei</option>
+              <option value="5">Juni</option>
+              <option value="6">Juli</option>
+              <option value="7">Agustus</option>
+              <option value="8">September</option>
+              <option value="9">Oktober</option>
+              <option value="10" selected>November</option>
+              <option value="11">Desember</option>
+            </select>
+            <select id="endYearSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+              <option value="2025">2025</option>
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Preset Cepat Rentang Kuartal -->
+        <div class="pt-1">
+          <span class="text-[10px] text-slate-400 block mb-1.5 font-medium">Pilihan Cepat (2026):</span>
+          <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+            <button type="button" onclick="setQuickQuarter(0, 2)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q1 (Jan-Mar)</button>
+            <button type="button" onclick="setQuickQuarter(3, 5)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q2 (Apr-Jun)</button>
+            <button type="button" onclick="setQuickQuarter(6, 8)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q3 (Jul-Sep)</button>
+            <button type="button" onclick="setQuickQuarter(9, 11)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q4 (Okt-Des)</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-3.5 border-t border-slate-800/80 bg-slate-900/95 flex gap-2 justify-end">
+        <button type="button" onclick="closeMonthPickerModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition active:scale-95">
+          Batal
+        </button>
+        <button type="button" onclick="applyCustomMonthRange()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition active:scale-95 flex items-center gap-1.5">
+          <span>✓</span>
+          <span>Terapkan Rentang</span>
         </button>
       </div>
 
@@ -335,6 +496,56 @@
       return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
     };
 
+    // Nama bulan dalam Bahasa Indonesia
+    const monthNamesIndo = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+    const monthShortIndo = [
+      "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+      "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+    ];
+
+    // Helper Universal Date Parser
+    function parseTransactionDate(dateStr) {
+      if (!dateStr) return null;
+      if (dateStr instanceof Date) return dateStr;
+      const s = String(dateStr).replace(/\u00a0/g, ' ').trim();
+      
+      // Format DD/MM/YYYY atau DD-MM-YYYY
+      const mIndo = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mIndo) {
+        return new Date(
+          Number(mIndo[3]),
+          Number(mIndo[2]) - 1,
+          Number(mIndo[1]),
+          Number(mIndo[4] || 0),
+          Number(mIndo[5] || 0),
+          Number(mIndo[6] || 0)
+        );
+      }
+      // Format YYYY-MM-DD atau YYYY/MM/DD
+      const mIso = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      if (mIso) {
+        return new Date(
+          Number(mIso[1]),
+          Number(mIso[2]) - 1,
+          Number(mIso[3]),
+          Number(mIso[4] || 0),
+          Number(mIso[5] || 0),
+          Number(mIso[6] || 0)
+        );
+      }
+      const d = new Date(s);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    function getTransactionDate(item) {
+      if (!item) return null;
+      const raw = item.waktu ?? item.tanggal ?? item.time ?? item.date ?? "";
+      return parseTransactionDate(raw);
+    }
+
     // Helper identifikasi bank — WAJIB mengacu ke item.aplikasi SAJA
     function isMandiri(item) {
       const app = String(item.aplikasi || "").trim().toLowerCase();
@@ -363,14 +574,25 @@
       return { ...t, kategori: cat };
     }
 
-    // Global state & Cache
+    // State Management Filter
+    let currentBankFilter = 'all'; // 'all' | 'mandiri' | 'bri'
+    let currentTimeFilter = 'all'; // 'all' | 'today' | '7days' | 'this_month' | 'custom'
+    let currentExpenseBankFilter = 'all'; // backward compatibility alias
+    let customDateRange = { start: null, end: null };
+
+    // Global state & Cache data
     window.flowSyncData = null;
     let allTransactionsData = [];
     let incomesData = [];
     let expensesData = [];
+
+    // Filtered data in-memory
+    let filteredIncomes = [];
+    let filteredExpenses = [];
+    let filteredAllTransactions = [];
+
     let expenseChart = null;
     let selectedSourceAccount = "Livin' by Mandiri";
-    let currentExpenseBankFilter = "all"; // 'all' | 'mandiri' | 'bri'
 
     // Palet warna dark mode Tailwind
     const chartPalette = [
@@ -388,6 +610,19 @@
     ];
 
     document.addEventListener("DOMContentLoaded", () => {
+      // Inisialisasi dropdown month picker ke bulan saat ini
+      const now = new Date();
+      const currentMonth = now.getMonth();
+      const currentYear = now.getFullYear();
+      const startMS = document.getElementById("startMonthSelect");
+      const endMS = document.getElementById("endMonthSelect");
+      const startYS = document.getElementById("startYearSelect");
+      const endYS = document.getElementById("endYearSelect");
+      if (startMS) startMS.value = String(Math.max(0, currentMonth - 2));
+      if (endMS) endMS.value = String(currentMonth);
+      if (startYS) startYS.value = String(currentYear);
+      if (endYS) endYS.value = String(currentYear);
+
       const savedUrl = localStorage.getItem("gas_webhook_url");
       if (savedUrl) {
         document.getElementById("gasUrlInput").value = savedUrl;
@@ -404,6 +639,7 @@
         if (e.key === "Escape") {
           closeDetailModal();
           closeCategoryModal();
+          closeMonthPickerModal();
         }
       });
     });
@@ -415,11 +651,11 @@
       const btnBRI = document.getElementById("btnSourceBRI");
 
       if (account === "Livin' by Mandiri") {
-        btnMandiri.className = "py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40";
-        btnBRI.className = "py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        btnMandiri.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40";
+        btnBRI.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
       } else {
-        btnBRI.className = "py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-blue-500/20 border-blue-500/80 text-blue-300 shadow-sm ring-1 ring-blue-500/40";
-        btnMandiri.className = "py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        btnBRI.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-blue-500/20 border-blue-500/80 text-blue-300 shadow-sm ring-1 ring-blue-500/40";
+        btnMandiri.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
       }
     }
 
@@ -431,25 +667,103 @@
       fetchDataFromSheets(false);
     }
 
-    // Fungsi Filter Pengeluaran Berdasarkan Bank yang Dipilih
-    function filterExpensesByBank(bankFilter) {
-      const allExpenses = expensesData.length > 0 
-        ? expensesData 
-        : ((window.flowSyncData?.expenses || []).map(normalizeExpenseItem));
-
-      if (bankFilter === "mandiri") {
-        return allExpenses.filter(item => isMandiri(item));
-      } else if (bankFilter === "bri") {
-        return allExpenses.filter(item => isBRI(item));
-      }
-      return allExpenses;
+    // Helper Evaluasi Filter Bank
+    function isTransactionInBank(item) {
+      if (currentBankFilter === "mandiri") return isMandiri(item);
+      if (currentBankFilter === "bri") return isBRI(item);
+      return true;
     }
 
-    // Penggantian Tab Bank Komposisi Pengeluaran
-    function setExpenseBankFilter(filter) {
-      currentExpenseBankFilter = filter;
-      updateBankTabUI(filter);
-      refreshExpenseChartAndCategories();
+    // Helper Evaluasi Filter Waktu
+    function isTransactionInTimeRange(item) {
+      if (currentTimeFilter === "all") return true;
+      const d = getTransactionDate(item);
+      if (!d) return false;
+
+      const now = new Date();
+      if (currentTimeFilter === "today") {
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        return d >= startOfToday && d <= endOfToday;
+      }
+      if (currentTimeFilter === "7days") {
+        const start7Days = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+        const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        return d >= start7Days && d <= endOfToday;
+      }
+      if (currentTimeFilter === "this_month") {
+        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      }
+      if (currentTimeFilter === "custom") {
+        if (!customDateRange.start || !customDateRange.end) return true;
+        return d >= customDateRange.start && d <= customDateRange.end;
+      }
+      return true;
+    }
+
+    // Deskripsi Ringkas Filter Aktif untuk Header / Subtitle
+    function getActiveFilterDescription() {
+      let bankText = "Semua Bank";
+      if (currentBankFilter === "mandiri") bankText = "🏛️ Mandiri";
+      else if (currentBankFilter === "bri") bankText = "🔵 BRImo";
+
+      let timeText = "Semua Waktu";
+      if (currentTimeFilter === "today") timeText = "Hari Ini";
+      else if (currentTimeFilter === "7days") timeText = "7 Hari";
+      else if (currentTimeFilter === "this_month") timeText = "Bulan Ini";
+      else if (currentTimeFilter === "custom" && customDateRange.start && customDateRange.end) {
+        const sM = monthShortIndo[customDateRange.start.getMonth()];
+        const sY = customDateRange.start.getFullYear();
+        const eM = monthShortIndo[customDateRange.end.getMonth()];
+        const eY = customDateRange.end.getFullYear();
+        timeText = sY === eY ? `${sM} - ${eM} ${eY}` : `${sM} ${sY} - ${eM} ${eY}`;
+      }
+
+      return `${bankText} • ${timeText}`;
+    }
+
+    // Set Time Filter
+    function setTimeFilter(filter) {
+      currentTimeFilter = filter;
+      updateTimePillsUI(filter);
+      applyFilters();
+    }
+
+    function updateTimePillsUI(filter) {
+      const pills = [
+        { id: "timeFilterAll", key: "all" },
+        { id: "timeFilterToday", key: "today" },
+        { id: "timeFilter7Days", key: "7days" },
+        { id: "timeFilterThisMonth", key: "this_month" },
+        { id: "timeFilterCustom", key: "custom" }
+      ];
+
+      pills.forEach(p => {
+        const el = document.getElementById(p.id);
+        if (!el) return;
+        if (p.key === filter) {
+          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95";
+        } else {
+          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95";
+        }
+      });
+
+      if (filter !== "custom") {
+        const customLabel = document.getElementById("customPeriodBtnLabel");
+        if (customLabel) customLabel.innerText = "Pilih Rentang";
+      }
+    }
+
+    // Set Bank Filter (Bekerja sinergis dengan Time Filter)
+    function setBankFilter(bank) {
+      currentBankFilter = bank;
+      currentExpenseBankFilter = bank; // backward-compatibility alias
+      updateBankTabUI(bank);
+      applyFilters();
+    }
+    // Alias untuk inline function sebelumnya
+    function setExpenseBankFilter(bank) {
+      setBankFilter(bank);
     }
 
     function updateBankTabUI(filter) {
@@ -458,156 +772,193 @@
       const tabBRI = document.getElementById("tabBankBRI");
       const bankLabel = document.getElementById("chartCenterBankLabel");
 
-      tabAll.className = "py-1.5 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200";
-      tabMandiri.className = "py-1.5 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200";
-      tabBRI.className = "py-1.5 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200";
+      const heroMandiri = document.getElementById("heroCardMandiri");
+      const heroBRI = document.getElementById("heroCardBRI");
+
+      // Reset tabs
+      tabAll.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
+      tabMandiri.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
+      tabBRI.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
+
+      if (heroMandiri) heroMandiri.classList.remove("ring-2", "ring-amber-500/60", "border-amber-500");
+      if (heroBRI) heroBRI.classList.remove("ring-2", "ring-blue-500/60", "border-blue-500");
 
       if (filter === "mandiri") {
-        tabMandiri.className = "py-1.5 px-2 rounded-lg font-semibold text-center transition-all bg-amber-500/25 text-amber-300 shadow-sm border border-amber-500/60 ring-1 ring-amber-500/30";
+        tabMandiri.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-amber-500/25 text-amber-300 shadow-sm border border-amber-500/60 ring-1 ring-amber-500/30 active:scale-95";
         if (bankLabel) bankLabel.innerText = "Mandiri";
+        if (heroMandiri) heroMandiri.classList.add("ring-2", "ring-amber-500/60", "border-amber-500");
       } else if (filter === "bri") {
-        tabBRI.className = "py-1.5 px-2 rounded-lg font-semibold text-center transition-all bg-blue-500/25 text-blue-300 shadow-sm border border-blue-500/60 ring-1 ring-blue-500/30";
+        tabBRI.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-blue-500/25 text-blue-300 shadow-sm border border-blue-500/60 ring-1 ring-blue-500/30 active:scale-95";
         if (bankLabel) bankLabel.innerText = "BRImo";
+        if (heroBRI) heroBRI.classList.add("ring-2", "ring-blue-500/60", "border-blue-500");
       } else {
-        tabAll.className = "py-1.5 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80";
+        tabAll.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80 active:scale-95";
         if (bankLabel) bankLabel.innerText = "Semua";
       }
     }
 
-    async function fetchDataFromSheets(isRefresh = false) {
-      const url = localStorage.getItem("gas_webhook_url");
-      if (!url) return;
+    // Modal Month-to-Month Picker Functions
+    function openMonthPickerModal() {
+      const modal = document.getElementById("monthPickerModal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      document.body.style.overflow = "hidden";
+    }
 
-      const txListEl = document.getElementById("txList");
-      const txCountEl = document.getElementById("txCount");
-      const refreshIcon = document.getElementById("refreshIcon");
-      const refreshText = document.getElementById("refreshText");
+    function closeMonthPickerModal() {
+      const modal = document.getElementById("monthPickerModal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      document.body.style.overflow = "";
+    }
 
-      if (isRefresh) {
-        refreshIcon.classList.add("animate-spin");
-        refreshText.innerText = "Sinkron...";
-      }
-
-      try {
-        const sep = url.includes("?") ? "&" : "?";
-        const fetchUrl = isRefresh ? `${url}${sep}syncGmail=true` : url;
-
-        const res = await fetch(fetchUrl);
-        const data = await res.json();
-
-        if (data.status === "success") {
-          window.flowSyncData = data;
-
-          // 1. Inisialisasi incomes & expenses dengan normalisasi kategori Permata/RDN
-          const rawExpenses = Array.isArray(data.expenses) ? data.expenses : [];
-          expensesData = rawExpenses.map(normalizeExpenseItem);
-
-          const rawIncomes = Array.isArray(data.incomes) ? data.incomes : [];
-          incomesData = rawIncomes;
-
-          if (incomesData.length === 0 && expensesData.length === 0) {
-            const rawList = Array.isArray(data.allTransactions) && data.allTransactions.length > 0
-              ? data.allTransactions
-              : (Array.isArray(data.transactions) ? data.transactions : []);
-            allTransactionsData = rawList;
-            incomesData = rawList.filter(t => (t.tipe || "").toUpperCase() === "PEMASUKAN");
-            expensesData = rawList.filter(t => (t.tipe || "").toUpperCase() === "PENGELUARAN").map(normalizeExpenseItem);
-          } else {
-            allTransactionsData = [...incomesData, ...expensesData];
-          }
-
-          // 2. Render Hero Balance & Multi-Bank Breakdown
-          const saldoMandiri = Number(data.summary?.saldoMandiri ?? (data.summary?.saldoSaatIni ?? 0));
-          const saldoBRI = Number(data.summary?.saldoBRI ?? 0);
-          const saldoTotal = data.summary?.saldoTotal !== undefined 
-            ? Number(data.summary.saldoTotal) 
-            : (saldoMandiri + saldoBRI);
-
-          document.getElementById("saldoTotalVal").innerText = fmtIDR(saldoTotal);
-          document.getElementById("saldoMandiriVal").innerText = fmtIDR(saldoMandiri);
-          document.getElementById("saldoBRIVal").innerText = fmtIDR(saldoBRI);
-
-          let totalMasuk = data.summary?.pemasukan;
-          let totalKeluar = data.summary?.pengeluaran;
-          let netFlow = data.summary?.netFlow;
-
-          if (totalMasuk === undefined || totalKeluar === undefined) {
-            totalMasuk = incomesData.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
-            totalKeluar = expensesData.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
-            netFlow = totalMasuk - totalKeluar;
-          }
-
-          document.getElementById("totalMasukVal").innerText = fmtIDR(totalMasuk);
-          document.getElementById("totalKeluarVal").innerText = fmtIDR(totalKeluar);
-
-          // Update Net Flow Badge
-          const netFlowBadge = document.getElementById("netFlowBadge");
-          const netFlowValEl = document.getElementById("netFlowVal");
-          if (netFlow >= 0) {
-            netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 border border-emerald-800/60 text-emerald-400";
-            netFlowValEl.innerText = `+${fmtIDR(netFlow)}`;
-          } else {
-            netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-950/60 border border-rose-800/60 text-rose-400";
-            netFlowValEl.innerText = `-${fmtIDR(Math.abs(netFlow))}`;
-          }
-
-          const countVal = data.totalTransactions || (incomesData.length + expensesData.length);
-          txCountEl.innerText = `${countVal} Transaksi Tersinkron`;
-
-          // 3. Render Feed 20 Transaksi Terbaru dengan Badge Bank
-          const recentList = Array.isArray(data.recentTransactions) && data.recentTransactions.length > 0
-            ? data.recentTransactions
-            : (Array.isArray(data.transactions) ? data.transactions : allTransactionsData.slice(0, 20));
-
-          if (recentList.length === 0) {
-            txListEl.innerHTML = '<div class="p-4 text-center text-xs text-slate-500">Belum ada transaksi tercatat.</div>';
-          } else {
-            let html = "";
-            recentList.slice(0, 20).forEach(rawT => {
-              const t = normalizeExpenseItem(rawT);
-              const isMasuk = (t.tipe || "").toUpperCase() === "PEMASUKAN";
-              const color = isMasuk ? "text-emerald-400" : "text-slate-100";
-              const sign = isMasuk ? "+" : "-";
-              const bankBadge = getBankBadge(t);
-
-              html += `
-                <div class="bg-slate-900/80 border border-slate-800/90 p-3 rounded-xl flex justify-between items-center text-xs hover:border-slate-700 transition shadow-sm">
-                  <div class="space-y-1 max-w-[65%]">
-                    <div class="flex items-center gap-1.5 flex-wrap">
-                      <p class="font-semibold text-slate-100 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
-                      ${bankBadge}
-                    </div>
-                    <p class="text-[10px] text-slate-400 truncate">${escapeHtml(t.kategori || 'Lain-lain')} • ${escapeHtml(t.waktu || '-')}</p>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <p class="font-bold ${color}">${sign} ${fmtIDR(Math.abs(Number(t.nominal)) || 0)}</p>
-                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
-                  </div>
-                </div>
-              `;
-            });
-            txListEl.innerHTML = html;
-          }
-
-          // 4. Render Donut Chart & Daftar Kategori Sesuai Filter Bank Aktif
-          refreshExpenseChartAndCategories();
-
-        } else {
-          txListEl.innerHTML = '<div class="p-4 text-center text-xs text-rose-400">Gagal memuat data dari spreadsheet.</div>';
-        }
-      } catch (err) {
-        txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">Error koneksi: ${err.message}</div>`;
-      } finally {
-        refreshIcon.classList.remove("animate-spin");
-        refreshText.innerText = "Refresh";
+    function handleMonthPickerBackdropClick(e) {
+      if (e.target.id === "monthPickerModal") {
+        closeMonthPickerModal();
       }
     }
 
-    // Fungsi Render / Perbarui Donut Chart & Daftar Kategori Berdasarkan Filter Bank
-    function refreshExpenseChartAndCategories() {
-      const filteredExpenses = filterExpensesByBank(currentExpenseBankFilter);
+    function setQuickQuarter(startM, endM) {
+      document.getElementById("startMonthSelect").value = String(startM);
+      document.getElementById("endMonthSelect").value = String(endM);
+      document.getElementById("startYearSelect").value = "2026";
+      document.getElementById("endYearSelect").value = "2026";
+    }
 
-      // Hitung agregasi per kategori
+    function applyCustomMonthRange() {
+      const sMonth = parseInt(document.getElementById("startMonthSelect").value, 10);
+      const sYear = parseInt(document.getElementById("startYearSelect").value, 10);
+      const eMonth = parseInt(document.getElementById("endMonthSelect").value, 10);
+      const eYear = parseInt(document.getElementById("endYearSelect").value, 10);
+
+      let startDate = new Date(sYear, sMonth, 1, 0, 0, 0, 0);
+      let endDate = new Date(eYear, eMonth + 1, 0, 23, 59, 59, 999);
+
+      // Jika bulan mulai lebih besar dari bulan akhir, swap otomatis
+      if (startDate > endDate) {
+        const tmp = startDate;
+        startDate = new Date(eYear, eMonth, 1, 0, 0, 0, 0);
+        endDate = new Date(sYear, sMonth + 1, 0, 23, 59, 59, 999);
+      }
+
+      customDateRange.start = startDate;
+      customDateRange.end = endDate;
+      currentTimeFilter = "custom";
+
+      const sM = monthShortIndo[startDate.getMonth()];
+      const sY = startDate.getFullYear();
+      const eM = monthShortIndo[endDate.getMonth()];
+      const eY = endDate.getFullYear();
+      const labelText = sY === eY ? `${sM} - ${eM} ${eY}` : `${sM} ${sY} - ${eM} ${eY}`;
+
+      const customLabel = document.getElementById("customPeriodBtnLabel");
+      if (customLabel) customLabel.innerText = labelText;
+
+      updateTimePillsUI("custom");
+      closeMonthPickerModal();
+      applyFilters();
+    }
+
+    // =========================================================================
+    // 3. MASTER FILTER FUNCTION (Sentral Evaluasi Bank + Waktu)
+    // =========================================================================
+    function applyFilters() {
+      if (!window.flowSyncData) return;
+
+      // 1. Filter koleksi data in-memory
+      filteredIncomes = incomesData.filter(t => isTransactionInBank(t) && isTransactionInTimeRange(t));
+      filteredExpenses = expensesData.filter(t => isTransactionInBank(t) && isTransactionInTimeRange(t));
+      filteredAllTransactions = allTransactionsData.filter(t => isTransactionInBank(t) && isTransactionInTimeRange(t));
+
+      // 2. Hitung total pemasukan, pengeluaran, net flow
+      const totalMasuk = filteredIncomes.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
+      const totalKeluar = filteredExpenses.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
+      const netFlow = totalMasuk - totalKeluar;
+
+      document.getElementById("totalMasukVal").innerText = fmtIDR(totalMasuk);
+      document.getElementById("totalKeluarVal").innerText = fmtIDR(totalKeluar);
+
+      // Update Net Flow Badge
+      const netFlowBadge = document.getElementById("netFlowBadge");
+      const netFlowValEl = document.getElementById("netFlowVal");
+      if (filteredIncomes.length === 0 && filteredExpenses.length === 0) {
+        netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-400 shadow-sm";
+        netFlowValEl.innerText = "Rp 0";
+      } else if (netFlow >= 0) {
+        netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 shadow-sm";
+        netFlowValEl.innerText = `+${fmtIDR(netFlow)}`;
+      } else {
+        netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-950/60 border border-rose-800/60 text-rose-400 shadow-sm";
+        netFlowValEl.innerText = `-${fmtIDR(Math.abs(netFlow))}`;
+      }
+
+      // Update teks badge filter aktif
+      const filterDesc = getActiveFilterDescription();
+      const filterBadge = document.getElementById("activeFilterBadge");
+      if (filterBadge) filterBadge.innerText = filterDesc;
+
+      const chartSub = document.getElementById("chartFilterSubtitle");
+      if (chartSub) chartSub.innerText = `Komposisi pengeluaran • ${filterDesc}`;
+
+      // 3. Render Donut Chart & Category breakdown menggunakan filteredExpenses
+      refreshExpenseChartAndCategories();
+
+      // 4. Render Feed Transaksi menggunakan filteredAllTransactions
+      renderTransactionFeed();
+    }
+
+    // Render Feed Transaksi dengan Empty State Ramah
+    function renderTransactionFeed() {
+      const txListEl = document.getElementById("txList");
+      const feedCountBadge = document.getElementById("feedCountBadge");
+      const feedSubtitle = document.getElementById("feedSubtitle");
+      const filterDesc = getActiveFilterDescription();
+
+      if (feedSubtitle) feedSubtitle.innerText = filterDesc;
+      if (feedCountBadge) feedCountBadge.innerText = `${filteredAllTransactions.length} Transaksi`;
+
+      if (filteredAllTransactions.length === 0) {
+        txListEl.innerHTML = `
+          <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
+            <span class="text-3xl block">📅</span>
+            <p class="text-xs font-semibold text-slate-300">Tidak ada transaksi pada periode ini</p>
+            <p class="text-[10px] text-slate-500">Coba pilih periode waktu atau bank lain.</p>
+          </div>
+        `;
+        return;
+      }
+
+      let html = "";
+      // Tampilkan maksimal 30 transaksi teratas pada filter aktif
+      filteredAllTransactions.slice(0, 30).forEach(rawT => {
+        const t = normalizeExpenseItem(rawT);
+        const isMasuk = (t.tipe || "").toUpperCase() === "PEMASUKAN";
+        const color = isMasuk ? "text-emerald-400" : "text-slate-100";
+        const sign = isMasuk ? "+" : "-";
+        const bankBadge = getBankBadge(t);
+
+        html += `
+          <div class="bg-slate-900/80 border border-slate-800/90 p-3 rounded-xl flex justify-between items-center text-xs hover:border-slate-700 transition shadow-sm">
+            <div class="space-y-1 max-w-[65%]">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <p class="font-semibold text-slate-100 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
+                ${bankBadge}
+              </div>
+              <p class="text-[10px] text-slate-400 truncate">${escapeHtml(t.kategori || 'Lain-lain')} • ${escapeHtml(t.waktu || '-')}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="font-bold ${color}">${sign} ${fmtIDR(Math.abs(Number(t.nominal)) || 0)}</p>
+              <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
+            </div>
+          </div>
+        `;
+      });
+      txListEl.innerHTML = html;
+    }
+
+    // Fungsi Render / Perbarui Donut Chart & Daftar Kategori
+    function refreshExpenseChartAndCategories() {
+      // Hitung agregasi per kategori dari filteredExpenses
       const categoryMap = {};
       filteredExpenses.forEach(t => {
         const cat = t.kategori || "Lain-lain";
@@ -628,8 +979,13 @@
       const breakdownEl = document.getElementById("categoryBreakdownList");
 
       if (sortedCategories.length === 0) {
-        const bankName = currentExpenseBankFilter === "mandiri" ? "Livin' Mandiri" : (currentExpenseBankFilter === "bri" ? "BRImo" : "sumber rekening");
-        breakdownEl.innerHTML = `<p class="text-center text-[11px] text-slate-500 py-3">Belum ada pos pengeluaran dari ${bankName}.</p>`;
+        breakdownEl.innerHTML = `
+          <div class="py-6 text-center text-slate-500 space-y-1 bg-slate-950/40 rounded-xl border border-dashed border-slate-800/80 p-4">
+            <span class="text-2xl block">📅</span>
+            <p class="text-[11px] font-medium text-slate-400">Tidak ada pengeluaran pada periode ini</p>
+            <p class="text-[10px] text-slate-600">Pilih rentang waktu lain atau ganti filter bank</p>
+          </div>
+        `;
       } else {
         let listHtml = "";
         sortedCategories.forEach((cat, idx) => {
@@ -688,7 +1044,7 @@
             datasets: [{
               data: chartData,
               backgroundColor: backgroundColors,
-              borderColor: "#020617",
+              borderColor: "#0B0F17",
               borderWidth: 2,
               hoverOffset: 6
             }]
@@ -697,6 +1053,10 @@
             responsive: true,
             maintainAspectRatio: true,
             cutout: "70%",
+            animation: {
+              duration: 400,
+              easing: "easeOutQuart"
+            },
             onClick: (event, elements) => {
               if (elements && elements.length > 0) {
                 const index = elements[0].index;
@@ -733,7 +1093,88 @@
       }
     }
 
-    // Modal Drill-down: Total Masuk & Total Keluar
+    // Fetch Data dari Google Sheets
+    async function fetchDataFromSheets(isRefresh = false) {
+      const url = localStorage.getItem("gas_webhook_url");
+      if (!url) return;
+
+      const txListEl = document.getElementById("txList");
+      const txCountEl = document.getElementById("txCount");
+      const refreshIcon = document.getElementById("refreshIcon");
+      const refreshText = document.getElementById("refreshText");
+
+      if (isRefresh) {
+        refreshIcon.classList.add("animate-spin");
+        refreshText.innerText = "Sinkron...";
+      }
+
+      try {
+        const sep = url.includes("?") ? "&" : "?";
+        const fetchUrl = isRefresh ? `${url}${sep}syncGmail=true` : url;
+
+        const res = await fetch(fetchUrl);
+        const data = await res.json();
+
+        if (data.status === "success") {
+          window.flowSyncData = data;
+
+          // 1. Inisialisasi incomes & expenses dengan normalisasi kategori Permata/RDN
+          const rawExpenses = Array.isArray(data.expenses) ? data.expenses : [];
+          expensesData = rawExpenses.map(normalizeExpenseItem);
+
+          const rawIncomes = Array.isArray(data.incomes) ? data.incomes : [];
+          incomesData = rawIncomes;
+
+          if (incomesData.length === 0 && expensesData.length === 0) {
+            const rawList = Array.isArray(data.allTransactions) && data.allTransactions.length > 0
+              ? data.allTransactions
+              : (Array.isArray(data.transactions) ? data.transactions : []);
+            allTransactionsData = rawList;
+            incomesData = rawList.filter(t => (t.tipe || "").toUpperCase() === "PEMASUKAN");
+            expensesData = rawList.filter(t => (t.tipe || "").toUpperCase() === "PENGELUARAN").map(normalizeExpenseItem);
+          } else {
+            allTransactionsData = [...incomesData, ...expensesData];
+          }
+
+          // Urutkan allTransactionsData kronologis terbaru ke terlama
+          allTransactionsData.sort((a, b) => {
+            const da = getTransactionDate(a);
+            const db = getTransactionDate(b);
+            if (!da && !db) return 0;
+            if (!da) return 1;
+            if (!db) return -1;
+            return db.getTime() - da.getTime();
+          });
+
+          // 2. Render Hero Balance (Saldo Likuid Riil Rekening Saat Ini)
+          const saldoMandiri = Number(data.summary?.saldoMandiri ?? (data.summary?.saldoSaatIni ?? 0));
+          const saldoBRI = Number(data.summary?.saldoBRI ?? 0);
+          const saldoTotal = data.summary?.saldoTotal !== undefined 
+            ? Number(data.summary.saldoTotal) 
+            : (saldoMandiri + saldoBRI);
+
+          document.getElementById("saldoTotalVal").innerText = fmtIDR(saldoTotal);
+          document.getElementById("saldoMandiriVal").innerText = fmtIDR(saldoMandiri);
+          document.getElementById("saldoBRIVal").innerText = fmtIDR(saldoBRI);
+
+          const countVal = data.totalTransactions || allTransactionsData.length;
+          txCountEl.innerText = `${countVal} Transaksi Tersinkron`;
+
+          // 3. Terapkan filter aktif untuk metrik arus kas, chart, dan feed transaksi
+          applyFilters();
+
+        } else {
+          txListEl.innerHTML = '<div class="p-4 text-center text-xs text-rose-400">Gagal memuat data dari spreadsheet.</div>';
+        }
+      } catch (err) {
+        txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">Error koneksi: ${err.message}</div>`;
+      } finally {
+        refreshIcon.classList.remove("animate-spin");
+        refreshText.innerText = "Refresh";
+      }
+    }
+
+    // Modal Drill-down: Total Masuk & Total Keluar (Berdasarkan Filter Aktif)
     function openDetailModal(type) {
       const modal = document.getElementById("drillDownModal");
       const modalTitle = document.getElementById("modalTitle");
@@ -744,37 +1185,35 @@
       const modalFooterNote = document.getElementById("modalFooterNote");
 
       const isMasuk = type === "PEMASUKAN";
-      let list = isMasuk ? (window.flowSyncData?.incomes || incomesData) : (expensesData || window.flowSyncData?.expenses);
-
-      if ((!list || list.length === 0) && allTransactionsData.length > 0) {
-        list = allTransactionsData.filter(t => (t.tipe || "").toUpperCase() === type);
-      }
+      let list = isMasuk ? filteredIncomes : filteredExpenses;
+      const filterDesc = getActiveFilterDescription();
 
       if (isMasuk) {
         modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/60";
         modalTypeBadge.innerText = "Pemasukan";
         modalOrderBadge.className = "text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full";
         modalOrderBadge.innerText = "Semua Masuk";
-        modalTitle.innerText = "Rincian Seluruh Pemasukan";
-        modalFooterNote.innerText = "Daftar seluruh transaksi pemasukan tercatat";
+        modalTitle.innerText = "Rincian Pemasukan";
+        modalFooterNote.innerText = `Seluruh transaksi pemasukan • ${filterDesc}`;
       } else {
         list = [...list].sort((a, b) => (Math.abs(Number(b.nominal)) || 0) - (Math.abs(Number(a.nominal)) || 0));
         modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-rose-950 text-rose-400 border border-rose-800/60";
         modalTypeBadge.innerText = "Pengeluaran";
         modalOrderBadge.className = "text-[10px] text-amber-400 bg-amber-950/60 border border-amber-800/40 px-2 py-0.5 rounded-full font-medium";
         modalOrderBadge.innerText = "Nominal Terbesar ▾";
-        modalTitle.innerText = "Rincian Seluruh Pengeluaran";
-        modalFooterNote.innerText = "Diurutkan dari pengeluaran terbesar ke terkecil";
+        modalTitle.innerText = "Rincian Pengeluaran";
+        modalFooterNote.innerText = `Diurutkan dari nominal terbesar • ${filterDesc}`;
       }
 
       const totalSum = list.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
-      modalSubtitle.innerText = `Total: ${fmtIDR(totalSum)} • ${list.length} transaksi`;
+      modalSubtitle.innerText = `Total: ${fmtIDR(totalSum)} • ${list.length} transaksi (${filterDesc})`;
 
       if (list.length === 0) {
         modalTxList.innerHTML = `
           <div class="py-12 text-center text-slate-500">
             <p class="text-2xl mb-1">📭</p>
-            <p class="text-xs">Tidak ada data transaksi ${isMasuk ? 'pemasukan' : 'pengeluaran'}.</p>
+            <p class="text-xs">Tidak ada data transaksi ${isMasuk ? 'pemasukan' : 'pengeluaran'} pada periode ini.</p>
+            <p class="text-[10px] text-slate-600 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
           </div>
         `;
       } else {
@@ -832,7 +1271,7 @@
       }
     }
 
-    // Modal Drill-down per Kategori Pengeluaran (Menyesuaikan Filter Bank Aktif)
+    // Modal Drill-down per Kategori Pengeluaran (Menyesuaikan Filter Aktif)
     function openCategoryModal(categoryName) {
       if (!categoryName) return;
 
@@ -844,32 +1283,33 @@
       const catModalTxList = document.getElementById("catModalTxList");
       const catModalFooterNote = document.getElementById("catModalFooterNote");
 
-      // Filter pengeluaran sesuai bank aktif (Semua / Mandiri / BRImo)
-      const baseExpenses = filterExpensesByBank(currentExpenseBankFilter);
-      const filtered = baseExpenses.filter(t => (t.kategori || '').trim().toLowerCase() === categoryName.trim().toLowerCase());
+      // Filter dari filteredExpenses aktif
+      const filtered = filteredExpenses.filter(t => (t.kategori || '').trim().toLowerCase() === categoryName.trim().toLowerCase());
 
       // Urutkan dari nominal terbesar ke terkecil
       filtered.sort((a, b) => (Math.abs(Number(b.nominal)) || 0) - (Math.abs(Number(a.nominal)) || 0));
 
       const catTotal = filtered.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
-      const bankTotalExpense = baseExpenses.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0) || 1;
+      const bankTotalExpense = filteredExpenses.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0) || 1;
       const pct = bankTotalExpense > 0 ? ((catTotal / bankTotalExpense) * 100).toFixed(1) : "0.0";
 
-      const bankNameLabel = currentExpenseBankFilter === "mandiri" 
+      const filterDesc = getActiveFilterDescription();
+      const bankNameLabel = currentBankFilter === "mandiri" 
         ? "🏛️ Mandiri" 
-        : (currentExpenseBankFilter === "bri" ? "🔵 BRImo" : "Semua Bank");
+        : (currentBankFilter === "bri" ? "🔵 BRImo" : "Semua Bank");
 
       catModalTitle.innerText = categoryName;
       catModalBadge.innerText = bankNameLabel;
-      catModalPctBadge.innerText = `${pct}% dari total ${currentExpenseBankFilter === 'all' ? 'pengeluaran' : bankNameLabel}`;
+      catModalPctBadge.innerText = `${pct}% dari pengeluaran (${filterDesc})`;
       catModalSubtitle.innerText = `Total: ${fmtIDR(catTotal)} • ${filtered.length} transaksi`;
-      catModalFooterNote.innerText = `Diurutkan dari pengeluaran terbesar (${bankNameLabel})`;
+      catModalFooterNote.innerText = `Diurutkan dari pengeluaran terbesar • ${filterDesc}`;
 
       if (filtered.length === 0) {
         catModalTxList.innerHTML = `
           <div class="py-12 text-center text-slate-500">
             <p class="text-2xl mb-1">📭</p>
-            <p class="text-xs">Tidak ada data transaksi untuk kategori "${escapeHtml(categoryName)}" di ${bankNameLabel}.</p>
+            <p class="text-xs">Tidak ada data transaksi untuk kategori "${escapeHtml(categoryName)}" pada periode ini.</p>
+            <p class="text-[10px] text-slate-600 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
           </div>
         `;
       } else {
