@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FlowSync Finance</title>
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#0B0F17">
@@ -12,6 +12,17 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     body { -webkit-tap-highlight-color: transparent; }
+    /* Aksesibilitas interaksi global & fokus keyboard (R-32, R-39) */
+    :focus-visible {
+      outline: 2px solid #6366f1;
+      outline-offset: 2px;
+    }
+    button, a, summary, select, input[type="button"], input[type="submit"] {
+      cursor: pointer;
+    }
+    button:disabled, input:disabled {
+      cursor: not-allowed;
+    }
     /* Custom scrollbar */
     ::-webkit-scrollbar {
       width: 5px;
@@ -33,22 +44,26 @@
     }
     /* Hide scrollbar for IE, Edge and Firefox */
     .no-scrollbar {
-      -ms-overflow-style: none;  /* IE and Edge */
-      scrollbar-width: none;  /* Firefox */
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
   </style>
 </head>
 <body class="bg-[#0B0F17] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500/30">
 
   <!-- Header -->
-  <header class="p-4 border-b border-slate-800/80 bg-[#0B0F17]/90 backdrop-blur-xl sticky top-0 z-20 flex justify-between items-center shadow-lg shadow-black/20">
+  <header class="p-4 border-b border-slate-800/80 bg-[#0B0F17]/95 backdrop-blur-md sticky top-0 z-20 flex justify-between items-center shadow-lg shadow-black/20">
     <div>
-      <h1 class="text-lg font-extrabold bg-gradient-to-r from-blue-400 via-teal-300 to-emerald-400 bg-clip-text text-transparent tracking-tight">FlowSync</h1>
+      <div class="flex items-center gap-1.5">
+        <h1 class="text-lg font-extrabold text-white tracking-tight">FlowSync</h1>
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      </div>
       <p class="text-xs text-slate-400" id="txCount">Memuat data...</p>
     </div>
-    <button onclick="fetchDataFromSheets(true)" id="btnRefresh" class="px-3.5 py-1.5 bg-slate-900/90 hover:bg-slate-800 active:scale-95 text-xs font-semibold rounded-xl border border-slate-800 flex items-center gap-1.5 transition text-slate-200 shadow-sm">
-      <span id="refreshIcon" class="inline-block transition-transform text-sm">🔄</span>
-      <span id="refreshText">Refresh</span>
+    <button onclick="fetchDataFromSheets(true)" id="btnRefresh" aria-label="Sinkronkan data transaksi dari Google Sheets"
+      class="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 text-xs font-semibold rounded-xl border border-slate-800 flex items-center gap-2 transition text-slate-200 shadow-sm">
+      <span id="refreshIcon" class="inline-block transition-transform text-sm" aria-hidden="true">🔄</span>
+      <span id="refreshText">Sinkronkan</span>
     </button>
   </header>
 
@@ -56,23 +71,23 @@
   <main class="p-4 flex-1 max-w-md mx-auto w-full space-y-4">
 
     <!-- 1. Struktur Kartu Utama (Hero Balance & Multi-Bank Breakdown) -->
-    <section class="bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-[#0e172a] p-4 rounded-2xl border border-slate-800/80 shadow-2xl backdrop-blur-xl space-y-3.5">
+    <section class="bg-gradient-to-br from-slate-900/95 via-slate-900/85 to-[#0e172a] p-4 rounded-2xl border border-slate-800/80 shadow-xl space-y-3.5">
       
       <!-- Total Saldo Likuid (Paling Atas) -->
       <div>
         <div class="flex items-center justify-between text-xs font-medium text-slate-400 mb-1">
-          <span class="tracking-wider uppercase text-[10px] font-semibold text-slate-400 flex items-center gap-1">
-            <span>💳</span>
+          <span class="tracking-wider uppercase text-[10px] font-semibold text-slate-300 flex items-center gap-1">
+            <span aria-hidden="true">💳</span>
             <span>Total Saldo Likuid</span>
           </span>
-          <span class="text-[10px] text-slate-400 bg-slate-800/90 px-2 py-0.5 rounded-full border border-slate-700/60 font-medium">Mandiri + BRI</span>
+          <span class="text-[10px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700/60 font-medium">Mandiri + BRI</span>
         </div>
         <div class="flex items-baseline justify-between flex-wrap gap-2">
           <h2 id="saldoTotalVal" class="text-3xl font-extrabold text-white tracking-tight">Rp 0</h2>
           
           <!-- Badge Net Flow -->
           <div id="netFlowBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 shadow-sm">
-            <span class="text-[10px] text-slate-400 uppercase font-medium">Net Flow:</span>
+            <span class="text-[10px] text-slate-400 uppercase font-medium">Arus Bersih:</span>
             <span id="netFlowVal" class="font-bold">Rp 0</span>
           </div>
         </div>
@@ -81,73 +96,73 @@
       <!-- Sub-Kartu Saldo Terpisah (Mandiri vs BRI) -->
       <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
         <!-- Kartu Bank Mandiri (Dapat diklik untuk quick-filter) -->
-        <div onclick="setBankFilter(currentBankFilter === 'mandiri' ? 'all' : 'mandiri')" id="heroCardMandiri"
-          class="bg-gradient-to-br from-amber-950/25 via-slate-900/90 to-slate-950 border border-amber-600/30 hover:border-amber-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group">
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-1.5 font-semibold text-amber-400">
-              <span class="text-sm">🏛️</span>
+        <button type="button" onclick="setBankFilter(currentBankFilter === 'mandiri' ? 'all' : 'mandiri')" id="heroCardMandiri"
+          class="text-left bg-gradient-to-br from-amber-950/25 via-slate-900/90 to-slate-950 border border-amber-600/30 hover:border-amber-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group min-h-[72px]">
+          <div class="flex items-center justify-between mb-1.5 w-full">
+            <div class="flex items-center gap-1.5 font-semibold text-amber-300">
+              <span class="text-sm" aria-hidden="true">🏛️</span>
               <span class="tracking-wide">Mandiri</span>
             </div>
             <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono">Livin'</span>
           </div>
-          <div class="flex items-baseline justify-between">
+          <div class="flex items-baseline justify-between w-full">
             <p id="saldoMandiriVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
-            <span id="heroMandiriBadge" class="text-[9px] text-amber-400/80 group-hover:text-amber-300 transition-opacity opacity-0 group-hover:opacity-100">Filter ▾</span>
+            <span id="heroMandiriBadge" class="text-[9px] text-amber-300 transition-opacity opacity-75 group-hover:opacity-100 font-medium">Filter ▾</span>
           </div>
-        </div>
+        </button>
 
         <!-- Kartu Bank BRI (Dapat diklik untuk quick-filter) -->
-        <div onclick="setBankFilter(currentBankFilter === 'bri' ? 'all' : 'bri')" id="heroCardBRI"
-          class="bg-gradient-to-br from-blue-950/25 via-slate-900/90 to-slate-950 border border-blue-600/30 hover:border-blue-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group">
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-1.5 font-semibold text-blue-400">
-              <span class="text-sm">🔵</span>
+        <button type="button" onclick="setBankFilter(currentBankFilter === 'bri' ? 'all' : 'bri')" id="heroCardBRI"
+          class="text-left bg-gradient-to-br from-blue-950/25 via-slate-900/90 to-slate-950 border border-blue-600/30 hover:border-blue-500/60 p-3 rounded-xl flex flex-col justify-between shadow-sm cursor-pointer transition select-none active:scale-[0.98] group min-h-[72px]">
+          <div class="flex items-center justify-between mb-1.5 w-full">
+            <div class="flex items-center gap-1.5 font-semibold text-blue-300">
+              <span class="text-sm" aria-hidden="true">🔵</span>
               <span class="tracking-wide">BRImo</span>
             </div>
             <span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 font-mono">BRI</span>
           </div>
-          <div class="flex items-baseline justify-between">
+          <div class="flex items-baseline justify-between w-full">
             <p id="saldoBRIVal" class="text-base font-bold text-slate-100 tracking-tight mt-0.5">Rp 0</p>
-            <span id="heroBRIBadge" class="text-[9px] text-blue-400/80 group-hover:text-blue-300 transition-opacity opacity-0 group-hover:opacity-100">Filter ▾</span>
+            <span id="heroBRIBadge" class="text-[9px] text-blue-300 transition-opacity opacity-75 group-hover:opacity-100 font-medium">Filter ▾</span>
           </div>
-        </div>
+        </button>
       </div>
 
-      <!-- Tombol Ringkasan Interaktif (Grid 2 Kolom) -->
+      <!-- Tombol Ringkasan Interaktif (Grid 2 Kolom, Min Target 44px) -->
       <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 text-xs">
         <!-- Kartu Total Masuk -->
         <button type="button" onclick="openDetailModal('PEMASUKAN')"
-          class="text-left bg-gradient-to-br from-emerald-950/30 via-slate-900/90 to-slate-950 hover:from-emerald-950/45 border border-emerald-900/50 hover:border-emerald-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-sm">
+          class="text-left bg-gradient-to-br from-emerald-950/30 via-slate-900/90 to-slate-950 hover:from-emerald-950/45 border border-emerald-900/50 hover:border-emerald-600/70 p-3 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-emerald-500 shadow-sm min-h-[64px]">
           <div class="flex items-center justify-between">
             <span class="text-emerald-400 font-semibold flex items-center gap-1">Total Masuk</span>
-            <span class="text-emerald-400/70 group-hover:text-emerald-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+            <span class="text-emerald-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">↗</span>
           </div>
-          <p id="totalMasukVal" class="text-sm font-bold text-slate-200 mt-1">Rp 0</p>
-          <span class="inline-block text-[10px] text-emerald-400/80 mt-1 font-medium">Lihat Detail ▾</span>
+          <p id="totalMasukVal" class="text-sm font-bold text-slate-100 mt-1">Rp 0</p>
+          <span class="inline-block text-[10px] text-emerald-400 mt-1 font-medium">Lihat Rincian ▾</span>
         </button>
 
         <!-- Kartu Total Keluar -->
         <button type="button" onclick="openDetailModal('PENGELUARAN')"
-          class="text-left bg-gradient-to-br from-rose-950/30 via-slate-900/90 to-slate-950 hover:from-rose-950/45 border border-rose-900/50 hover:border-rose-600/70 p-2.5 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-rose-500 shadow-sm">
+          class="text-left bg-gradient-to-br from-rose-950/30 via-slate-900/90 to-slate-950 hover:from-rose-950/45 border border-rose-900/50 hover:border-rose-600/70 p-3 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-95 group focus:outline-none focus:ring-1 focus:ring-rose-500 shadow-sm min-h-[64px]">
           <div class="flex items-center justify-between">
             <span class="text-rose-400 font-semibold flex items-center gap-1">Total Keluar</span>
-            <span class="text-rose-400/70 group-hover:text-rose-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+            <span class="text-rose-300 text-xs transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true">↗</span>
           </div>
-          <p id="totalKeluarVal" class="text-sm font-bold text-slate-200 mt-1">Rp 0</p>
-          <span class="inline-block text-[10px] text-rose-400/80 mt-1 font-medium">Urutan Terbesar ▾</span>
+          <p id="totalKeluarVal" class="text-sm font-bold text-slate-100 mt-1">Rp 0</p>
+          <span class="inline-block text-[10px] text-rose-400 mt-1 font-medium">Urutan Terbesar ▾</span>
         </button>
       </div>
 
     </section>
 
     <!-- Segmented Control / Chips Waktu Ergonomis (Time-Range Filter Bar) -->
-    <section class="space-y-1.5">
+    <section class="space-y-1.5" aria-label="Filter Rentang Waktu">
       <div class="flex items-center justify-between px-1 text-xs">
-        <span class="font-semibold text-slate-400 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-          <span>⏱️</span>
+        <span class="font-semibold text-slate-300 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+          <span aria-hidden="true">⏱️</span>
           <span>Filter Periode</span>
         </span>
-        <span id="activeFilterBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-900/90 text-indigo-300 border border-indigo-900/50 font-medium shadow-sm">
+        <span id="activeFilterBadge" class="text-[10px] px-2.5 py-0.5 rounded-full bg-slate-900 text-indigo-300 border border-indigo-900/50 font-medium shadow-sm">
           Semua Bank • Semua Waktu
         </span>
       </div>
@@ -155,54 +170,54 @@
       <!-- Horizontal scrollable pills with 44px min touch target -->
       <div class="overflow-x-auto no-scrollbar flex items-center gap-2 py-1 -mx-1 px-1 touch-pan-x" id="timeFilterBar">
         <button type="button" onclick="setTimeFilter('all')" id="timeFilterAll"
-          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95">
+          class="min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95">
           Semua
         </button>
         <button type="button" onclick="setTimeFilter('today')" id="timeFilterToday"
-          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          class="min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-slate-900/90 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
           Hari Ini
         </button>
         <button type="button" onclick="setTimeFilter('7days')" id="timeFilter7Days"
-          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          class="min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-slate-900/90 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
           7 Hari
         </button>
         <button type="button" onclick="setTimeFilter('this_month')" id="timeFilterThisMonth"
-          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
+          class="min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-slate-900/90 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
           Bulan Ini
         </button>
         <button type="button" onclick="openMonthPickerModal()" id="timeFilterCustom"
-          class="min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95">
-          <span>🗓️</span>
+          class="min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 justify-center shrink-0 transition-all duration-200 ease-out bg-slate-900/90 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
+          <span aria-hidden="true">🗓️</span>
           <span id="customPeriodBtnLabel">Pilih Rentang</span>
         </button>
       </div>
     </section>
 
     <!-- 2. Form Input Manual Transaksi Baru (Pilihan Sumber Rekening) -->
-    <details class="bg-slate-900/70 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-xl backdrop-blur-xl">
-      <summary class="p-3.5 text-xs font-semibold text-slate-300 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/40 transition">
+    <details class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
+      <summary class="p-3.5 text-xs font-semibold text-slate-200 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
         <span class="flex items-center gap-1.5">
-          <span>➕</span>
+          <span aria-hidden="true">➕</span>
           <span>Input Transaksi Baru</span>
         </span>
-        <span class="text-slate-500 group-open:rotate-180 transition-transform">▼</span>
+        <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200" aria-hidden="true">▼</span>
       </summary>
       <div class="p-4 pt-1 space-y-3.5 border-t border-slate-800/60">
         
         <!-- Pilihan Sumber Dana / Rekening -->
         <div>
-          <label class="block text-[11px] font-medium text-slate-400 mb-1.5">Sumber Dana / Rekening:</label>
+          <label class="block text-[11px] font-medium text-slate-300 mb-1.5">Sumber Dana / Rekening:</label>
           <div class="grid grid-cols-2 gap-2" id="sourceAccountToggle">
             <!-- Pilihan Livin' Mandiri -->
             <button type="button" onclick="selectSourceAccount('Livin\' by Mandiri')" id="btnSourceMandiri"
               class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40">
-              <span class="text-sm">🏛️</span>
+              <span class="text-sm" aria-hidden="true">🏛️</span>
               <span>Livin' Mandiri</span>
             </button>
             <!-- Pilihan BRImo -->
             <button type="button" onclick="selectSourceAccount('BRImo')" id="btnSourceBRI"
-              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200">
-              <span class="text-sm">🔵</span>
+              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-300 hover:text-white">
+              <span class="text-sm" aria-hidden="true">🔵</span>
               <span>BRImo</span>
             </button>
           </div>
@@ -210,9 +225,9 @@
 
         <!-- Input Textarea Catatan Transaksi -->
         <div>
-          <label class="block text-[11px] font-medium text-slate-400 mb-1">Catatan Transaksi:</label>
+          <label for="notifInput" class="block text-[11px] font-medium text-slate-300 mb-1">Catatan Transaksi:</label>
           <textarea id="notifInput" rows="2" placeholder="Contoh: Kopi Nako Rp 35.000 QRIS"
-            class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
+            class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
         </div>
 
         <button onclick="kirimTransaksi()" id="btnKirim"
@@ -224,83 +239,84 @@
     </details>
 
     <!-- 3. Section Diagram Donut Pengeluaran (Chart.js) & Pemisahan Komposisi per Bank -->
-    <section class="bg-gradient-to-br from-slate-900/80 via-slate-900/60 to-slate-950/80 p-4 rounded-2xl border border-slate-800/80 shadow-xl space-y-3.5 backdrop-blur-xl">
+    <section class="bg-gradient-to-br from-slate-900/90 to-slate-950 p-4 rounded-2xl border border-slate-800/80 shadow-lg space-y-3.5">
       <div class="flex items-center justify-between">
         <div>
-          <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Komposisi Pengeluaran</h3>
+          <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Komposisi Pengeluaran</h3>
           <p class="text-[10px] text-slate-400" id="chartFilterSubtitle">Pemisahan pengeluaran per sumber rekening</p>
         </div>
         <span id="chartTotalExpense" class="text-xs font-bold text-rose-400">Rp 0</span>
       </div>
 
-      <!-- Segmented Control / Tab Filter Sumber Bank -->
-      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950/80 rounded-xl border border-slate-800 text-xs">
+      <!-- Segmented Control / Tab Filter Sumber Bank (Min Target 44px) -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
         <button type="button" onclick="setBankFilter('all')" id="tabBankAll"
-          class="min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80 active:scale-95">
+          class="min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700 active:scale-95">
           Semua Bank
         </button>
         <button type="button" onclick="setBankFilter('mandiri')" id="tabBankMandiri"
-          class="min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95">
+          class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
           🏛️ Mandiri
         </button>
         <button type="button" onclick="setBankFilter('bri')" id="tabBankBRI"
-          class="min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95">
+          class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
           🔵 BRImo
         </button>
       </div>
 
       <!-- Canvas Diagram Donut -->
       <div class="relative w-full aspect-square max-w-[210px] mx-auto flex items-center justify-center my-1">
-        <canvas id="expenseDonutChart"></canvas>
+        <canvas id="expenseDonutChart" aria-label="Diagram Donut Komposisi Pengeluaran"></canvas>
         <div id="chartCenterInfo" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-          <span class="text-[10px] text-slate-400 font-medium" id="chartCenterBankLabel">Semua</span>
-          <span id="chartCenterCount" class="text-xs font-bold text-slate-200">0 Pos</span>
+          <span class="text-[10px] text-slate-300 font-medium" id="chartCenterBankLabel">Semua</span>
+          <span id="chartCenterCount" class="text-xs font-bold text-slate-100">0 Pos</span>
         </div>
       </div>
 
       <!-- Legend & Daftar Kategori Interaktif -->
       <div class="space-y-1 pt-2 border-t border-slate-800/80">
-        <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase font-semibold pb-1">
+        <div class="flex justify-between items-center text-[10px] text-slate-300 uppercase font-semibold pb-1">
           <span id="categoryListHeaderTitle">Kategori (Klik untuk rincian)</span>
           <span>Nominal & %</span>
         </div>
         <div id="categoryBreakdownList" class="space-y-1.5 max-h-56 overflow-y-auto pr-0.5 text-xs">
-          <p class="text-center text-[11px] text-slate-500 py-3">Menghitung visualisasi pengeluaran...</p>
+          <p class="text-center text-[11px] text-slate-400 py-3">Menghitung visualisasi pengeluaran...</p>
         </div>
       </div>
     </section>
 
-    <!-- 4. Daftar Riwayat Transaksi (Dapat Dihide / Sembunyikan) -->
-    <details open id="txHistoryDetails" class="bg-slate-900/70 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-xl backdrop-blur-xl">
-      <summary class="p-3.5 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/40 transition">
+    <!-- 4. Daftar Riwayat Transaksi (Dapat Dilipat / Dihide) -->
+    <details open id="txHistoryDetails" class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
+      <summary class="p-3.5 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
         <div>
           <div class="flex items-center gap-2">
-            <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider" id="feedSectionTitle">Riwayat Transaksi</h3>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800/90 text-indigo-300 border border-slate-700/60 font-medium" id="feedCountBadge">0 Transaksi</span>
+            <h3 class="text-xs font-semibold text-slate-200 uppercase tracking-wider" id="feedSectionTitle">Riwayat Transaksi</h3>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 font-medium" id="feedCountBadge">0 Transaksi</span>
           </div>
           <p class="text-[10px] text-slate-400 mt-0.5" id="feedSubtitle">Berdasarkan filter aktif</p>
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-800/80 group-hover:bg-slate-700/80 text-slate-300 font-medium flex items-center gap-1.5 transition border border-slate-700/40">
+          <span class="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-medium flex items-center gap-1.5 transition border border-slate-700">
             <span id="txToggleText">Sembunyikan</span>
-            <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200">▼</span>
+            <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200" aria-hidden="true">▼</span>
           </span>
         </div>
       </summary>
       <div class="p-3 pt-0 border-t border-slate-800/60 space-y-2 mt-2">
         <div id="txList" class="space-y-2">
-          <div class="p-4 text-center text-xs text-slate-500">Menghubungkan ke Google Sheets...</div>
+          <div class="p-4 text-center text-xs text-slate-400">Menghubungkan ke Google Sheets...</div>
         </div>
       </div>
     </details>
 
     <!-- 5. Pengaturan Web App URL -->
-    <details class="bg-slate-900/40 border border-slate-800/80 rounded-xl">
-      <summary class="p-3 text-[11px] text-slate-500 cursor-pointer select-none">Pengaturan Web App URL</summary>
+    <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl">
+      <summary class="p-3 text-[11px] text-slate-400 cursor-pointer select-none hover:text-slate-200 transition">Pengaturan Web App URL</summary>
       <div class="p-3 pt-0 space-y-2">
+        <label for="gasUrlInput" class="block text-[11px] font-medium text-slate-300">Web App URL Google Apps Script:</label>
         <input type="password" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
-          class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
-        <button onclick="simpanUrl()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-medium text-slate-300 transition active:scale-95">
+          class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+        <button onclick="simpanUrl()" class="w-full min-h-[44px] py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-200 transition active:scale-95">
           Simpan URL
         </button>
       </div>
@@ -313,29 +329,28 @@
     <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
       
       <!-- Modal Header -->
-      <div class="p-4 border-b border-slate-800/80 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
+      <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2">
-            <span id="modalTypeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/60">Pemasukan</span>
+            <span id="modalTypeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-300 border border-emerald-800/60">Pemasukan</span>
             <span id="modalOrderBadge" class="text-[10px] px-2 py-0.5 rounded-full font-medium"></span>
           </div>
           <h2 id="modalTitle" class="text-base font-bold text-white mt-1">Daftar Transaksi</h2>
-          <p id="modalSubtitle" class="text-xs text-slate-400">Total: Rp 0 • 0 transaksi</p>
+          <p id="modalSubtitle" class="text-xs text-slate-300">Total: Rp 0 • 0 transaksi</p>
         </div>
-        <button onclick="closeDetailModal()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-sm">
-          ✕
+        <button onclick="closeDetailModal()" aria-label="Tutup jendela rincian transaksi"
+          class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-base">
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
 
       <!-- Modal Body (Scrollable List) -->
-      <div id="modalTxList" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs">
-        <!-- Item transaksi drill-down akan dirender di sini -->
-      </div>
+      <div id="modalTxList" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
 
       <!-- Modal Footer -->
-      <div class="p-3 border-t border-slate-800/80 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
-        <span id="modalFooterNote">FlowSync Detail</span>
-        <button onclick="closeDetailModal()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition active:scale-95">
+      <div class="p-3.5 border-t border-slate-800 bg-slate-900 flex justify-between items-center text-[11px] text-slate-300">
+        <span id="modalFooterNote">Rincian Transaksi FlowSync</span>
+        <button onclick="closeDetailModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-200 font-semibold transition active:scale-95">
           Tutup
         </button>
       </div>
@@ -348,29 +363,28 @@
     <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden animate-in fade-in duration-200">
       
       <!-- Modal Header -->
-      <div class="p-4 border-b border-slate-800/80 flex justify-between items-start bg-slate-900/95 sticky top-0 z-10">
+      <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
-            <span id="catModalBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-blue-950 text-blue-400 border border-blue-800/60">Kategori</span>
-            <span id="catModalPctBadge" class="text-[10px] text-amber-400 bg-amber-950/60 border border-amber-800/40 px-2 py-0.5 rounded-full font-medium">0% dari total</span>
+            <span id="catModalBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-blue-950 text-blue-300 border border-blue-800/60">Kategori</span>
+            <span id="catModalPctBadge" class="text-[10px] text-amber-300 bg-amber-950/80 border border-amber-800/60 px-2 py-0.5 rounded-full font-medium">0% dari total</span>
           </div>
           <h2 id="catModalTitle" class="text-base font-bold text-white mt-1">Nama Kategori</h2>
-          <p id="catModalSubtitle" class="text-xs text-slate-400">Total: Rp 0 • 0 transaksi</p>
+          <p id="catModalSubtitle" class="text-xs text-slate-300">Total: Rp 0 • 0 transaksi</p>
         </div>
-        <button onclick="closeCategoryModal()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-sm">
-          ✕
+        <button onclick="closeCategoryModal()" aria-label="Tutup jendela rincian kategori"
+          class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-base">
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
 
       <!-- Modal Body (Scrollable List) -->
-      <div id="catModalTxList" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs">
-        <!-- Item transaksi kategori dirender di sini -->
-      </div>
+      <div id="catModalTxList" class="p-4 space-y-2 overflow-y-auto flex-1 text-xs"></div>
 
       <!-- Modal Footer -->
-      <div class="p-3 border-t border-slate-800/80 bg-slate-900/95 flex justify-between items-center text-[11px] text-slate-400">
+      <div class="p-3.5 border-t border-slate-800 bg-slate-900 flex justify-between items-center text-[11px] text-slate-300">
         <span id="catModalFooterNote">Diurutkan dari pengeluaran terbesar</span>
-        <button onclick="closeCategoryModal()" class="px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-200 font-medium transition active:scale-95">
+        <button onclick="closeCategoryModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-slate-200 font-semibold transition active:scale-95">
           Tutup
         </button>
       </div>
@@ -380,19 +394,20 @@
 
   <!-- Modal Pemilih Rentang Waktu (Month-to-Month Picker) -->
   <div id="monthPickerModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200" onclick="handleMonthPickerBackdropClick(event)">
-    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in fade-in duration-200">
       
       <!-- Modal Header -->
-      <div class="p-4 border-b border-slate-800/80 flex justify-between items-center bg-slate-900/95 sticky top-0 z-10">
+      <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900 sticky top-0 z-10">
         <div class="flex items-center gap-2">
-          <span class="text-lg">🗓️</span>
+          <span class="text-lg" aria-hidden="true">🗓️</span>
           <div>
             <h3 class="text-sm font-bold text-white">Pilih Rentang Periode</h3>
-            <p class="text-[11px] text-slate-400">Filter transaksi antar-bulan kalender</p>
+            <p class="text-[11px] text-slate-300">Filter transaksi antar-bulan kalender</p>
           </div>
         </div>
-        <button type="button" onclick="closeMonthPickerModal()" aria-label="Tutup" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-sm">
-          ✕
+        <button type="button" onclick="closeMonthPickerModal()" aria-label="Tutup pemilih periode"
+          class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 hover:text-white transition font-bold text-base">
+          <span aria-hidden="true">✕</span>
         </button>
       </div>
 
@@ -401,9 +416,9 @@
         
         <!-- Bulan Mulai -->
         <div class="space-y-1.5">
-          <label class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Mulai</label>
+          <label for="startMonthSelect" class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Mulai</label>
           <div class="grid grid-cols-2 gap-2">
-            <select id="startMonthSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            <select id="startMonthSelect" class="min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
               <option value="0">Januari</option>
               <option value="1">Februari</option>
               <option value="2">Maret</option>
@@ -417,7 +432,7 @@
               <option value="10">November</option>
               <option value="11">Desember</option>
             </select>
-            <select id="startYearSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            <select id="startYearSelect" aria-label="Tahun Mulai" class="min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
               <option value="2025">2025</option>
               <option value="2026" selected>2026</option>
               <option value="2027">2027</option>
@@ -427,9 +442,9 @@
 
         <!-- Bulan Akhir -->
         <div class="space-y-1.5">
-          <label class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Akhir</label>
+          <label for="endMonthSelect" class="block text-[11px] font-semibold text-slate-300 uppercase tracking-wider">Bulan Akhir</label>
           <div class="grid grid-cols-2 gap-2">
-            <select id="endMonthSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            <select id="endMonthSelect" class="min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
               <option value="0">Januari</option>
               <option value="1">Februari</option>
               <option value="2">Maret</option>
@@ -443,7 +458,7 @@
               <option value="10" selected>November</option>
               <option value="11">Desember</option>
             </select>
-            <select id="endYearSelect" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+            <select id="endYearSelect" aria-label="Tahun Akhir" class="min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
               <option value="2025">2025</option>
               <option value="2026" selected>2026</option>
               <option value="2027">2027</option>
@@ -451,26 +466,26 @@
           </div>
         </div>
 
-        <!-- Preset Cepat Rentang Kuartal -->
+        <!-- Preset Cepat Rentang Kuartal (Min Target 44px) -->
         <div class="pt-1">
           <span class="text-[10px] text-slate-400 block mb-1.5 font-medium">Pilihan Cepat (2026):</span>
           <div class="grid grid-cols-4 gap-1.5 text-[11px]">
-            <button type="button" onclick="setQuickQuarter(0, 2)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q1 (Jan-Mar)</button>
-            <button type="button" onclick="setQuickQuarter(3, 5)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q2 (Apr-Jun)</button>
-            <button type="button" onclick="setQuickQuarter(6, 8)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q3 (Jul-Sep)</button>
-            <button type="button" onclick="setQuickQuarter(9, 11)" class="py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-center transition">Q4 (Okt-Des)</button>
+            <button type="button" onclick="setQuickQuarter(0, 2)" class="min-h-[44px] py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-center transition font-medium">Q1 (Jan-Mar)</button>
+            <button type="button" onclick="setQuickQuarter(3, 5)" class="min-h-[44px] py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-center transition font-medium">Q2 (Apr-Jun)</button>
+            <button type="button" onclick="setQuickQuarter(6, 8)" class="min-h-[44px] py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-center transition font-medium">Q3 (Jul-Sep)</button>
+            <button type="button" onclick="setQuickQuarter(9, 11)" class="min-h-[44px] py-2 px-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-center transition font-medium">Q4 (Okt-Des)</button>
           </div>
         </div>
 
       </div>
 
       <!-- Modal Footer -->
-      <div class="p-3.5 border-t border-slate-800/80 bg-slate-900/95 flex gap-2 justify-end">
-        <button type="button" onclick="closeMonthPickerModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-semibold transition active:scale-95">
+      <div class="p-3.5 border-t border-slate-800 bg-slate-900 flex gap-2 justify-end">
+        <button type="button" onclick="closeMonthPickerModal()" class="min-h-[44px] px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition active:scale-95">
           Batal
         </button>
-        <button type="button" onclick="applyCustomMonthRange()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition active:scale-95 flex items-center gap-1.5">
-          <span>✓</span>
+        <button type="button" onclick="applyCustomMonthRange()" class="min-h-[44px] px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/30 transition active:scale-95 flex items-center gap-1.5">
+          <span aria-hidden="true">✓</span>
           <span>Terapkan Rentang</span>
         </button>
       </div>
@@ -516,14 +531,20 @@
       "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
     ];
 
-    // Helper Universal Date Parser
+    // Helper Universal Date Parser tangguh (menangani DD/MM/YYYY, ISO T/spasi, dan timestamp numerik)
     function parseTransactionDate(dateStr) {
       if (!dateStr) return null;
-      if (dateStr instanceof Date) return dateStr;
+      if (dateStr instanceof Date) return isNaN(dateStr.getTime()) ? null : dateStr;
+      
+      if (typeof dateStr === "number" || (!isNaN(Number(dateStr)) && String(dateStr).trim().length >= 10)) {
+        const numDate = new Date(Number(dateStr));
+        if (!isNaN(numDate.getTime())) return numDate;
+      }
+
       const s = String(dateStr).replace(/\u00a0/g, ' ').trim();
       
-      // Format DD/MM/YYYY atau DD-MM-YYYY
-      const mIndo = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      // Format DD/MM/YYYY atau DD-MM-YYYY dengan opsional waktu (T atau spasi)
+      const mIndo = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
       if (mIndo) {
         return new Date(
           Number(mIndo[3]),
@@ -534,8 +555,8 @@
           Number(mIndo[6] || 0)
         );
       }
-      // Format YYYY-MM-DD atau YYYY/MM/DD
-      const mIso = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+      // Format YYYY-MM-DD atau YYYY/MM/DD dengan opsional waktu (T atau spasi)
+      const mIso = s.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
       if (mIso) {
         return new Date(
           Number(mIso[1]),
@@ -556,7 +577,7 @@
       return parseTransactionDate(raw);
     }
 
-    // Helper identifikasi bank — WAJIB mengacu ke item.aplikasi SAJA
+    // Helper identifikasi bank: WAJIB mengacu ke item.aplikasi SAJA
     function isMandiri(item) {
       const app = String(item.aplikasi || "").trim().toLowerCase();
       return app.includes("mandiri") || app.includes("livin");
@@ -566,12 +587,15 @@
       return app.includes("bri") || app.includes("brimo");
     }
 
-    // Helper badge Bank (Mandiri vs BRI)
+    // Helper badge Bank (Mandiri vs BRI vs Rekening Lain)
     function getBankBadge(t) {
       if (isBRI(t)) {
         return '<span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-950/80 text-blue-300 border border-blue-800/60 font-semibold tracking-wide">🔵 BRI</span>';
       }
-      return '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/60 font-semibold tracking-wide">🏛️ Mandiri</span>';
+      if (isMandiri(t)) {
+        return '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/60 font-semibold tracking-wide">🏛️ Mandiri</span>';
+      }
+      return '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60 font-semibold tracking-wide">💳 Rekening</span>';
     }
 
     // Aturan Pos Kategori: Transaksi terkait "Bank Permata" atau "RDN" otomatis masuk pos "Investasi & Tabungan"
@@ -587,7 +611,6 @@
     // State Management Filter
     let currentBankFilter = 'all'; // 'all' | 'mandiri' | 'bri'
     let currentTimeFilter = 'all'; // 'all' | 'today' | '7days' | 'this_month' | 'custom'
-    let currentExpenseBankFilter = 'all'; // backward compatibility alias
     let customDateRange = { start: null, end: null };
 
     // Global state & Cache data
@@ -604,19 +627,19 @@
     let expenseChart = null;
     let selectedSourceAccount = "Livin' by Mandiri";
 
-    // Palet warna dark mode Tailwind
+    // Palet warna dark mode bervariasi dengan kontras tinggi (bebas dari warna kusam slate-500)
     const chartPalette = [
-      "#f43f5e", // Rose
-      "#f59e0b", // Amber
-      "#3b82f6", // Blue
       "#10b981", // Emerald
-      "#a855f7", // Purple
+      "#3b82f6", // Blue
+      "#f59e0b", // Amber
+      "#ec4899", // Pink
+      "#8b5cf6", // Purple
       "#06b6d4", // Cyan
-      "#6366f1", // Indigo
       "#f97316", // Orange
       "#14b8a6", // Teal
-      "#ec4899", // Pink
-      "#64748b"  // Slate
+      "#a855f7", // Violet
+      "#38bdf8", // Sky
+      "#fbbf24"  // Yellow
     ];
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -639,9 +662,9 @@
         fetchDataFromSheets(false);
       } else {
         document.getElementById("txList").innerHTML = 
-          '<div class="p-4 text-center text-xs text-amber-400">Harap masukkan dan simpan Web App URL di menu Pengaturan bawah.</div>';
+          '<div class="p-4 text-center text-xs text-amber-300">Harap masukkan dan simpan Web App URL di menu Pengaturan bawah.</div>';
         document.getElementById("categoryBreakdownList").innerHTML = 
-          '<div class="p-4 text-center text-xs text-slate-500">Masukkan Web App URL untuk menampilkan grafik pengeluaran.</div>';
+          '<div class="p-4 text-center text-xs text-slate-400">Masukkan Web App URL untuk menampilkan grafik pengeluaran.</div>';
       }
 
       // State sembunyikan/tampilkan riwayat transaksi
@@ -678,10 +701,10 @@
 
       if (account === "Livin' by Mandiri") {
         btnMandiri.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40";
-        btnBRI.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        btnBRI.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-300 hover:text-white";
       } else {
         btnBRI.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-blue-500/20 border-blue-500/80 text-blue-300 shadow-sm ring-1 ring-blue-500/40";
-        btnMandiri.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200";
+        btnMandiri.className = "min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-300 hover:text-white";
       }
     }
 
@@ -700,7 +723,7 @@
       return true;
     }
 
-    // Helper Evaluasi Filter Waktu
+    // Helper Evaluasi Filter Waktu (WIB Lokal)
     function isTransactionInTimeRange(item) {
       if (currentTimeFilter === "all") return true;
       const d = getTransactionDate(item);
@@ -768,9 +791,9 @@
         const el = document.getElementById(p.id);
         if (!el) return;
         if (p.key === filter) {
-          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95";
+          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-indigo-600 text-white shadow-lg shadow-indigo-500/25 border border-indigo-500 active:scale-95";
         } else {
-          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-300 ease-out bg-slate-900/80 text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-800/80 active:scale-95";
+          el.className = "min-h-[44px] whitespace-nowrap px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition-all duration-200 ease-out bg-slate-900/90 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95";
         }
       });
 
@@ -783,13 +806,8 @@
     // Set Bank Filter (Bekerja sinergis dengan Time Filter)
     function setBankFilter(bank) {
       currentBankFilter = bank;
-      currentExpenseBankFilter = bank; // backward-compatibility alias
       updateBankTabUI(bank);
       applyFilters();
-    }
-    // Alias untuk inline function sebelumnya
-    function setExpenseBankFilter(bank) {
-      setBankFilter(bank);
     }
 
     function updateBankTabUI(filter) {
@@ -800,25 +818,31 @@
 
       const heroMandiri = document.getElementById("heroCardMandiri");
       const heroBRI = document.getElementById("heroCardBRI");
+      const badgeMandiri = document.getElementById("heroMandiriBadge");
+      const badgeBRI = document.getElementById("heroBRIBadge");
 
       // Reset tabs
-      tabAll.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
-      tabMandiri.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
-      tabBRI.className = "min-h-[40px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-400 hover:text-slate-200 active:scale-95";
+      tabAll.className = "min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95";
+      tabMandiri.className = "min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95";
+      tabBRI.className = "min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95";
 
       if (heroMandiri) heroMandiri.classList.remove("ring-2", "ring-amber-500/60", "border-amber-500");
       if (heroBRI) heroBRI.classList.remove("ring-2", "ring-blue-500/60", "border-blue-500");
+      if (badgeMandiri) badgeMandiri.innerText = "Filter ▾";
+      if (badgeBRI) badgeBRI.innerText = "Filter ▾";
 
       if (filter === "mandiri") {
-        tabMandiri.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-amber-500/25 text-amber-300 shadow-sm border border-amber-500/60 ring-1 ring-amber-500/30 active:scale-95";
+        tabMandiri.className = "min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-amber-500/25 text-amber-300 shadow-sm border border-amber-500/60 ring-1 ring-amber-500/30 active:scale-95";
         if (bankLabel) bankLabel.innerText = "Mandiri";
         if (heroMandiri) heroMandiri.classList.add("ring-2", "ring-amber-500/60", "border-amber-500");
+        if (badgeMandiri) badgeMandiri.innerText = "Aktif ✓";
       } else if (filter === "bri") {
-        tabBRI.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-blue-500/25 text-blue-300 shadow-sm border border-blue-500/60 ring-1 ring-blue-500/30 active:scale-95";
+        tabBRI.className = "min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-blue-500/25 text-blue-300 shadow-sm border border-blue-500/60 ring-1 ring-blue-500/30 active:scale-95";
         if (bankLabel) bankLabel.innerText = "BRImo";
         if (heroBRI) heroBRI.classList.add("ring-2", "ring-blue-500/60", "border-blue-500");
+        if (badgeBRI) badgeBRI.innerText = "Aktif ✓";
       } else {
-        tabAll.className = "min-h-[40px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700/80 active:scale-95";
+        tabAll.className = "min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700 active:scale-95";
         if (bankLabel) bankLabel.innerText = "Semua";
       }
     }
@@ -885,9 +909,7 @@
       applyFilters();
     }
 
-    // =========================================================================
-    // 3. MASTER FILTER FUNCTION (Sentral Evaluasi Bank + Waktu)
-    // =========================================================================
+    // Master Filter Function (Sentral Evaluasi Bank + Waktu)
     function applyFilters() {
       if (!window.flowSyncData) return;
 
@@ -908,7 +930,7 @@
       const netFlowBadge = document.getElementById("netFlowBadge");
       const netFlowValEl = document.getElementById("netFlowVal");
       if (filteredIncomes.length === 0 && filteredExpenses.length === 0) {
-        netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-400 shadow-sm";
+        netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 border border-slate-800 text-slate-300 shadow-sm";
         netFlowValEl.innerText = "Rp 0";
       } else if (netFlow >= 0) {
         netFlowBadge.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 shadow-sm";
@@ -933,7 +955,7 @@
       renderTransactionFeed();
     }
 
-    // Render Feed Transaksi dengan Empty State Ramah
+    // Render Feed Transaksi dengan Empty State Ramah & Kontras Tinggi
     function renderTransactionFeed() {
       const txListEl = document.getElementById("txList");
       const feedCountBadge = document.getElementById("feedCountBadge");
@@ -945,10 +967,10 @@
 
       if (filteredAllTransactions.length === 0) {
         txListEl.innerHTML = `
-          <div class="bg-slate-900/40 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
-            <span class="text-3xl block">📅</span>
-            <p class="text-xs font-semibold text-slate-300">Tidak ada transaksi pada periode ini</p>
-            <p class="text-[10px] text-slate-500">Coba pilih periode waktu atau bank lain.</p>
+          <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
+            <span class="text-3xl block" aria-hidden="true">📅</span>
+            <p class="text-xs font-semibold text-slate-200">Tidak ada transaksi pada periode ini</p>
+            <p class="text-[11px] text-slate-400">Coba pilih periode waktu atau bank lain.</p>
           </div>
         `;
         return;
@@ -964,7 +986,7 @@
         const bankBadge = getBankBadge(t);
 
         html += `
-          <div class="bg-slate-900/80 border border-slate-800/90 p-3 rounded-xl flex justify-between items-center text-xs hover:border-slate-700 transition shadow-sm">
+          <div class="bg-slate-900/85 border border-slate-800 p-3 rounded-xl flex justify-between items-center text-xs hover:border-slate-700 transition shadow-sm">
             <div class="space-y-1 max-w-[65%]">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <p class="font-semibold text-slate-100 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
@@ -974,7 +996,7 @@
             </div>
             <div class="text-right shrink-0">
               <p class="font-bold ${color}">${sign} ${fmtIDR(Math.abs(Number(t.nominal)) || 0)}</p>
-              <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/50">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
             </div>
           </div>
         `;
@@ -1006,10 +1028,10 @@
 
       if (sortedCategories.length === 0) {
         breakdownEl.innerHTML = `
-          <div class="py-6 text-center text-slate-500 space-y-1 bg-slate-950/40 rounded-xl border border-dashed border-slate-800/80 p-4">
-            <span class="text-2xl block">📅</span>
-            <p class="text-[11px] font-medium text-slate-400">Tidak ada pengeluaran pada periode ini</p>
-            <p class="text-[10px] text-slate-600">Pilih rentang waktu lain atau ganti filter bank</p>
+          <div class="py-6 text-center text-slate-400 space-y-1 bg-slate-950/60 rounded-xl border border-dashed border-slate-800 p-4">
+            <span class="text-2xl block" aria-hidden="true">📅</span>
+            <p class="text-[11px] font-semibold text-slate-200">Tidak ada pengeluaran pada periode ini</p>
+            <p class="text-[10px] text-slate-400">Pilih rentang waktu lain atau ganti filter bank</p>
           </div>
         `;
       } else {
@@ -1021,17 +1043,17 @@
 
           listHtml += `
             <button type="button" onclick="openCategoryModal('${escapeHtml(cat)}')"
-              class="w-full text-left flex items-center justify-between py-2 px-2.5 rounded-xl bg-slate-900/60 hover:bg-slate-800/80 active:scale-[0.98] border border-transparent hover:border-slate-700/60 transition-all text-xs group">
-              <div class="flex items-center gap-2 min-w-0 pr-2">
+              class="w-full text-left flex items-center justify-between py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] border border-slate-800/80 hover:border-slate-700 transition-all text-xs group min-h-[44px]">
+              <div class="flex items-center gap-2.5 min-w-0 pr-2">
                 <span class="w-3 h-3 rounded-full shrink-0 shadow-sm" style="background-color: ${color}"></span>
                 <span class="font-medium text-slate-200 group-hover:text-white truncate">${escapeHtml(cat)}</span>
               </div>
               <div class="text-right shrink-0 flex items-center gap-2">
                 <div>
-                  <span class="font-semibold text-slate-200">${fmtIDR(val)}</span>
+                  <span class="font-semibold text-slate-100">${fmtIDR(val)}</span>
                   <span class="text-[10px] text-slate-400 font-mono ml-1">(${pct}%)</span>
                 </div>
-                <span class="text-xs text-slate-500 group-hover:text-slate-300 transition-transform group-hover:translate-x-0.5">›</span>
+                <span class="text-xs text-slate-400 group-hover:text-white transition-transform group-hover:translate-x-0.5" aria-hidden="true">›</span>
               </div>
             </button>
           `;
@@ -1045,9 +1067,10 @@
 
       if (expenseChart) {
         if (sortedCategories.length === 0) {
-          expenseChart.data.labels = [];
-          expenseChart.data.datasets[0].data = [];
-          expenseChart.data.datasets[0].backgroundColor = [];
+          // Tampilkan cincin placeholder netral jika data kosong
+          expenseChart.data.labels = ["Tidak ada transaksi"];
+          expenseChart.data.datasets[0].data = [1];
+          expenseChart.data.datasets[0].backgroundColor = ["#1e293b"];
           expenseChart.update();
           return;
         }
@@ -1061,15 +1084,17 @@
         };
         expenseChart.update();
       } else {
-        if (sortedCategories.length === 0) return;
+        const initialLabels = sortedCategories.length === 0 ? ["Tidak ada transaksi"] : chartLabels;
+        const initialData = sortedCategories.length === 0 ? [1] : chartData;
+        const initialColors = sortedCategories.length === 0 ? ["#1e293b"] : backgroundColors;
 
         expenseChart = new Chart(ctx, {
           type: "doughnut",
           data: {
-            labels: chartLabels,
+            labels: initialLabels,
             datasets: [{
-              data: chartData,
-              backgroundColor: backgroundColors,
+              data: initialData,
+              backgroundColor: initialColors,
               borderColor: "#0B0F17",
               borderWidth: 2,
               hoverOffset: 6
@@ -1080,11 +1105,11 @@
             maintainAspectRatio: true,
             cutout: "70%",
             animation: {
-              duration: 400,
+              duration: 350,
               easing: "easeOutQuart"
             },
             onClick: (event, elements) => {
-              if (elements && elements.length > 0) {
+              if (elements && elements.length > 0 && sortedCategories.length > 0) {
                 const index = elements[0].index;
                 const categoryName = expenseChart.data.labels[index];
                 if (categoryName) {
@@ -1093,7 +1118,7 @@
               }
             },
             onHover: (event, chartElement) => {
-              event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+              event.native.target.style.cursor = (chartElement[0] && sortedCategories.length > 0) ? 'pointer' : 'default';
             },
             plugins: {
               legend: { display: false },
@@ -1107,6 +1132,7 @@
                 boxPadding: 4,
                 callbacks: {
                   label: function(context) {
+                    if (sortedCategories.length === 0) return " Tidak ada pengeluaran";
                     const val = context.raw || 0;
                     const pct = totalExpense > 0 ? ((val / totalExpense) * 100).toFixed(1) : 0;
                     return ` ${fmtIDR(val)} (${pct}%) • Ketuk untuk rincian`;
@@ -1196,7 +1222,7 @@
         txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">Error koneksi: ${err.message}</div>`;
       } finally {
         refreshIcon.classList.remove("animate-spin");
-        refreshText.innerText = "Refresh";
+        refreshText.innerText = "Sinkronkan";
       }
     }
 
@@ -1215,17 +1241,17 @@
       const filterDesc = getActiveFilterDescription();
 
       if (isMasuk) {
-        modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-400 border border-emerald-800/60";
+        modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-emerald-950 text-emerald-300 border border-emerald-800/60";
         modalTypeBadge.innerText = "Pemasukan";
-        modalOrderBadge.className = "text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full";
+        modalOrderBadge.className = "text-[10px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full";
         modalOrderBadge.innerText = "Semua Masuk";
         modalTitle.innerText = "Rincian Pemasukan";
         modalFooterNote.innerText = `Seluruh transaksi pemasukan • ${filterDesc}`;
       } else {
         list = [...list].sort((a, b) => (Math.abs(Number(b.nominal)) || 0) - (Math.abs(Number(a.nominal)) || 0));
-        modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-rose-950 text-rose-400 border border-rose-800/60";
+        modalTypeBadge.className = "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase bg-rose-950 text-rose-300 border border-rose-800/60";
         modalTypeBadge.innerText = "Pengeluaran";
-        modalOrderBadge.className = "text-[10px] text-amber-400 bg-amber-950/60 border border-amber-800/40 px-2 py-0.5 rounded-full font-medium";
+        modalOrderBadge.className = "text-[10px] text-amber-300 bg-amber-950/80 border border-amber-800/60 px-2 py-0.5 rounded-full font-medium";
         modalOrderBadge.innerText = "Nominal Terbesar ▾";
         modalTitle.innerText = "Rincian Pengeluaran";
         modalFooterNote.innerText = `Diurutkan dari nominal terbesar • ${filterDesc}`;
@@ -1236,10 +1262,10 @@
 
       if (list.length === 0) {
         modalTxList.innerHTML = `
-          <div class="py-12 text-center text-slate-500">
-            <p class="text-2xl mb-1">📭</p>
-            <p class="text-xs">Tidak ada data transaksi ${isMasuk ? 'pemasukan' : 'pengeluaran'} pada periode ini.</p>
-            <p class="text-[10px] text-slate-600 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
+          <div class="py-12 text-center text-slate-400">
+            <p class="text-2xl mb-1" aria-hidden="true">📭</p>
+            <p class="text-xs font-semibold text-slate-200">Tidak ada data transaksi ${isMasuk ? 'pemasukan' : 'pengeluaran'} pada periode ini.</p>
+            <p class="text-[10px] text-slate-400 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
           </div>
         `;
       } else {
@@ -1252,20 +1278,20 @@
 
           const rankBadge = !isMasuk ? `
             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold shrink-0 ${
-              idx === 0 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' :
-              idx === 1 ? 'bg-slate-300/20 text-slate-300 border border-slate-300/40' :
-              idx === 2 ? 'bg-amber-700/20 text-amber-600 border border-amber-700/40' :
-              'bg-slate-800 text-slate-500'
+              idx === 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
+              idx === 1 ? 'bg-slate-300/20 text-slate-200 border border-slate-300/40' :
+              idx === 2 ? 'bg-amber-700/20 text-amber-400 border border-amber-700/40' :
+              'bg-slate-800 text-slate-300 border border-slate-700/50'
             }">${idx + 1}</span>
           ` : "";
 
           listHtml += `
-            <div class="bg-slate-900 border border-slate-800/90 p-3 rounded-xl flex items-center justify-between text-xs hover:border-slate-700 transition">
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs hover:border-slate-700 transition">
               <div class="flex items-center gap-2.5 max-w-[65%]">
                 ${rankBadge}
                 <div class="space-y-0.5 min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <p class="font-semibold text-slate-200 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
+                    <p class="font-semibold text-slate-100 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
                     ${bankBadge}
                   </div>
                   <p class="text-[10px] text-slate-400 truncate">${escapeHtml(t.kategori || 'Lain-lain')} • ${escapeHtml(t.waktu || '-')}</p>
@@ -1273,7 +1299,7 @@
               </div>
               <div class="text-right shrink-0">
                 <p class="font-bold ${color}">${sign} ${fmtIDR(Math.abs(Number(t.nominal)) || 0)}</p>
-                <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60">${escapeHtml(t.tipe || (isMasuk ? 'PEMASUKAN' : 'PENGELUARAN'))}</span>
               </div>
             </div>
           `;
@@ -1332,10 +1358,10 @@
 
       if (filtered.length === 0) {
         catModalTxList.innerHTML = `
-          <div class="py-12 text-center text-slate-500">
-            <p class="text-2xl mb-1">📭</p>
-            <p class="text-xs">Tidak ada data transaksi untuk kategori "${escapeHtml(categoryName)}" pada periode ini.</p>
-            <p class="text-[10px] text-slate-600 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
+          <div class="py-12 text-center text-slate-400">
+            <p class="text-2xl mb-1" aria-hidden="true">📭</p>
+            <p class="text-xs font-semibold text-slate-200">Tidak ada data transaksi untuk kategori "${escapeHtml(categoryName)}" pada periode ini.</p>
+            <p class="text-[10px] text-slate-400 mt-1">Filter: ${escapeHtml(filterDesc)}</p>
           </div>
         `;
       } else {
@@ -1343,21 +1369,21 @@
         filtered.forEach((t, idx) => {
           const rankBadge = `
             <span class="inline-flex items-center justify-center w-5 h-5 rounded-md text-[10px] font-bold shrink-0 ${
-              idx === 0 ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' :
-              idx === 1 ? 'bg-slate-300/20 text-slate-300 border border-slate-300/40' :
-              idx === 2 ? 'bg-amber-700/20 text-amber-600 border border-amber-700/40' :
-              'bg-slate-800 text-slate-500'
+              idx === 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' :
+              idx === 1 ? 'bg-slate-300/20 text-slate-200 border border-slate-300/40' :
+              idx === 2 ? 'bg-amber-700/20 text-amber-400 border border-amber-700/40' :
+              'bg-slate-800 text-slate-300 border border-slate-700/50'
             }">${idx + 1}</span>
           `;
           const bankBadge = getBankBadge(t);
 
           listHtml += `
-            <div class="bg-slate-900 border border-slate-800/90 p-3 rounded-xl flex items-center justify-between text-xs hover:border-slate-700 transition">
+            <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center justify-between text-xs hover:border-slate-700 transition">
               <div class="flex items-center gap-2.5 max-w-[65%]">
                 ${rankBadge}
                 <div class="space-y-0.5 min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    <p class="font-semibold text-slate-200 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
+                    <p class="font-semibold text-slate-100 truncate">${escapeHtml(t.merchant || 'Tanpa Keterangan')}</p>
                     ${bankBadge}
                   </div>
                   <p class="text-[10px] text-slate-400 truncate">${escapeHtml(t.waktu || '-')}</p>
@@ -1365,7 +1391,7 @@
               </div>
               <div class="text-right shrink-0">
                 <p class="font-bold text-rose-400">- ${fmtIDR(Math.abs(Number(t.nominal)) || 0)}</p>
-                <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${escapeHtml(t.tipe || 'PENGELUARAN')}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60">${escapeHtml(t.tipe || 'PENGELUARAN')}</span>
               </div>
             </div>
           `;
@@ -1400,7 +1426,7 @@
 
       btn.disabled = true;
       btn.innerText = "Memproses...";
-      statusMsg.className = "text-[11px] text-center text-slate-400 block";
+      statusMsg.className = "text-[11px] text-center text-slate-300 block";
       statusMsg.innerText = "Mengirim catatan transaksi...";
 
       const payload = {
