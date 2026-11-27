@@ -1,0 +1,39 @@
+name: Sync BRI Nex Card Billing
+
+on:
+  schedule:
+    # Berjalan tiap tanggal 22-26 pukul 02:00 UTC (~09:00 WIB)
+    - cron: '0 2 22-26 * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  sync-billing:
+    name: Extract & Sync BRI Nex Card e-Statement
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11 with pip cache
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'scripts/requirements.txt'
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r scripts/requirements.txt
+
+      - name: Run parser unit tests
+        run: python -m unittest -v scripts/test_parser.py
+
+      - name: Sync latest BRI Nex Card e-Statement
+        env:
+          GAS_WEBAPP_URL: ${{ secrets.GAS_WEBAPP_URL }}
+          FLOWSYNC_API_TOKEN: ${{ secrets.FLOWSYNC_API_TOKEN }}
+          NEX_CARD_PDF_PASSWORD: ${{ secrets.NEX_CARD_PDF_PASSWORD }}
+        run: python scripts/sync_nex_card_billing.py

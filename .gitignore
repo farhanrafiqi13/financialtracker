@@ -1,0 +1,23 @@
+# PDF & dokumen sensitif (e-Statement kartu kredit dilarang masuk Git)
+*.pdf
+*.PDF
+
+# Environment & rahasia lokal
+.env
+.env.*
+!.env.example
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
