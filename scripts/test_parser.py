@@ -176,6 +176,73 @@ class TestBriNexCardExtraction(unittest.TestCase):
         self.assertEqual(result["tagihanBaru"], 1125000)
         self.assertEqual(result["jatuhTempo"], "2026-12-10")
 
+    def test_variation_10_real_log_tagihan_bulan_ini_and_alternative_due_labels(self) -> None:
+        sample = (
+            "RINGKASAN KARTU KREDIT BRI NEX CARD\n"
+            "Tanggal Cetak                  : 20-NOV-26\n"
+            "Tagihan Bulan Lalu               2.663.599\n"
+            "Pembayaran                       2.663.599 CR\n"
+            "Tagihan Bulan ini                2.306.400\n"
+            "Batas Akhir Pembayaran         : 12-DES-26\n"
+        )
+        result = extract_nex_card_billing(sample)
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 2306400)
+        self.assertEqual(result["jatuhTempo"], "2026-12-12")
+
+    def test_variation_11_alternative_labels_tanggal_pembayaran_and_tgl_bayar(self) -> None:
+        sample_a = (
+            "Tanggal Tagihan : 25/11/2026\n"
+            "Tagihan Bulan ini                2.306.400\n"
+            "Tanggal Pembayaran               15 Des 2026\n"
+        )
+        res_a = extract_nex_card_billing(sample_a)
+        self.assertEqual(res_a["tagihanBaru"], 2306400)
+        self.assertEqual(res_a["jatuhTempo"], "2026-12-15")
+
+        sample_b = (
+            "Tgl. Bayar : 09/12/26\n"
+            "Tagihan Bulan ini 950.000\n"
+        )
+        res_b = extract_nex_card_billing(sample_b, email_date="2026-11-27")
+        self.assertEqual(res_b["periode"], "2026-11")
+        self.assertEqual(res_b["tagihanBaru"], 950000)
+        self.assertEqual(res_b["jatuhTempo"], "2026-12-09")
+
+    def test_variation_12_cycle_plus_21_days_fallback_and_warn_log(self) -> None:
+        sample = (
+            "KARTU KREDIT BRI NEX CARD\n"
+            "Tanggal Cetak : 20 Nov 2026\n"
+            "Tagihan Bulan Lalu               2.663.599\n"
+            "Tagihan Bulan ini                2.306.400\n"
+        )
+        with self.assertLogs("flowsync.billing", level="WARNING") as cm:
+            result = extract_nex_card_billing(sample, email_date="2026-11-27")
+
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 2306400)
+        # 2026-11-20 + 21 hari = 2026-12-11
+        self.assertEqual(result["jatuhTempo"], "2026-12-11")
+        self.assertTrue(
+            any("estimasi siklus +21 hari dari tanggal statement (2026-11-20)" in msg for msg in cm.output)
+        )
+
+    def test_variation_13_plus_21_days_fallback_from_email_date_when_no_statement_date(self) -> None:
+        sample = (
+            "BRI NEX CARD\n"
+            "Tagihan Bulan ini                2.306.400\n"
+        )
+        with self.assertLogs("flowsync.billing", level="WARNING") as cm:
+            result = extract_nex_card_billing(sample, email_date="2026-11-27")
+
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 2306400)
+        # 2026-11-27 + 21 hari = 2026-12-18
+        self.assertEqual(result["jatuhTempo"], "2026-12-18")
+        self.assertTrue(
+            any("estimasi siklus +21 hari dari tanggal statement (2026-11-27)" in msg for msg in cm.output)
+        )
+
 
 class TestDiagnosticRedaction(unittest.TestCase):
     """Uji redaksi nomor kartu 16 digit pada log diagnostik gagal parse."""

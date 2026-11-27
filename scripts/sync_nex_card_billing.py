@@ -47,6 +47,7 @@ LOG_PREFIX = "[FLOWSYNC:BILLING]"
 DEFAULT_BILL_NAME = "Kartu Kredit BRI Nex Card"
 HTTP_TIMEOUT_SECONDS = 60
 
+logging.addLevelName(logging.WARNING, "WARN")
 logging.basicConfig(
     level=logging.INFO,
     format=f"{LOG_PREFIX} %(levelname)s %(message)s",
@@ -113,20 +114,29 @@ NOMINAL_TOKEN_PATTERN = (
 )
 
 CARD_PAN_RE = re.compile(r"\b\d{4}[\s-]?\d{4}[\s-]?\d{4}[\s-]?\d{4}\b")
-DIAGNOSTIC_KW_RE = re.compile(r"(?i)\b(?:TAGIHAN|TEMPO|DUE|BALANCE|DATE|TANGGAL)\b")
-
-DUE_HEADER_RE = re.compile(
-    r"(?i)(?:TANGGAL\s+JATUH\s+TEMPO(?:\s+PEMBAYARAN)?|JATUH\s+TEMPO(?:\s+PEMBAYARAN)?|PAYMENT\s+DUE\s+DATE|DUE\s+DATE)"
+DIAGNOSTIC_KW_RE = re.compile(
+    r"(?i)\b(?:TAGIHAN|TEMPO|DUE|BALANCE|DATE|TANGGAL|PEMBAYARAN|BAYAR|BATAS|PAYMENT)\b"
 )
+
+DUE_DATE_LABEL_PATTERN = (
+    r"(?:TANGGAL\s+JATUH\s+TEMPO\s+PEMBAYARAN|JATUH\s+TEMPO\s+PEMBAYARAN|"
+    r"TANGGAL\s+JATUH\s+TEMPO|TANGGAL\s+PEMBAYARAN|"
+    r"TGL\.?\s*(?:JATUH\s+TEMPO|BAYAR|PEMBAYARAN)|"
+    r"BATAS\s+(?:AKHIR\s+)?PEMBAYARAN|"
+    r"PAYMENT\s+DUE\s+DATE|DUE\s+DATE|PAYMENT\s+DATE|JATUH\s+TEMPO)"
+)
+DUE_HEADER_RE = re.compile(rf"(?i){DUE_DATE_LABEL_PATTERN}")
 STMT_HEADER_RE = re.compile(
     r"(?i)(?:TANGGAL\s+CETAK(?:\s+TAGIHAN)?|TANGGAL\s+TAGIHAN|TANGGAL\s+PENAGIHAN|STATEMENT\s+DATE|PERIODE\s+TAGIHAN)"
 )
-TAGIHAN_BARU_HEADER_RE = re.compile(
-    r"(?i)(?:TOTAL\s+TAGIHAN\s+BARU|TAGIHAN\s+BARU|TOTAL\s+NEW\s+BALANCE|NEW\s+BALANCE|TAGIHAN\s+BULAN\s+INI)"
+TAGIHAN_BARU_PATTERN = (
+    r"(?:TOTAL\s+TAGIHAN\s+BARU|TAGIHAN\s+BARU|TAGIHAN\s+BULAN\s+INI|"
+    r"TOTAL\s+NEW\s+BALANCE|NEW\s+BALANCE)"
 )
-PREV_BALANCE_RE = re.compile(r"(?i)(?:TAGIHAN\s+SEBELUMNYA|PREVIOUS\s+BALANCE)")
+TAGIHAN_BARU_HEADER_RE = re.compile(rf"(?i){TAGIHAN_BARU_PATTERN}")
+PREV_BALANCE_RE = re.compile(r"(?i)(?:TAGIHAN\s+SEBELUMNYA|TAGIHAN\s+BULAN\s+LALU|PREVIOUS\s+BALANCE)")
 HEADER_LINE_HINT_RE = re.compile(
-    r"(?i)\b(?:TAGIHAN|TEMPO|DUE|BALANCE|DATE|TANGGAL|KARTU|CARD|MINIMUM|PAYMENT|PEMBAYARAN)\b"
+    r"(?i)\b(?:TAGIHAN|TEMPO|DUE|BALANCE|DATE|TANGGAL|KARTU|CARD|MINIMUM|PAYMENT|PEMBAYARAN|BAYAR|BATAS)\b"
 )
 
 
@@ -420,9 +430,9 @@ def _extract_from_multicolumn_text(text: str) -> Dict[str, Any]:
             if bal_in_row:
                 target_center = (bal_in_row.start() + bal_in_row.end()) / 2.0
                 monetary_col_pattern = re.compile(
-                    r"(?i)(?:TAGIHAN\s+SEBELUMNYA|PREVIOUS\s+BALANCE|"
+                    r"(?i)(?:TAGIHAN\s+SEBELUMNYA|TAGIHAN\s+BULAN\s+LALU|PREVIOUS\s+BALANCE|"
                     r"PEMBAYARAN\s+MINIMUM|MINIMUM\s+PAYMENT|"
-                    r"TOTAL\s+TAGIHAN\s+BARU|TAGIHAN\s+BARU|TOTAL\s+NEW\s+BALANCE|NEW\s+BALANCE|"
+                    r"TOTAL\s+TAGIHAN\s+BARU|TAGIHAN\s+BARU|TAGIHAN\s+BULAN\s+INI|TOTAL\s+NEW\s+BALANCE|NEW\s+BALANCE|"
                     r"PEMBELIAN|PURCHASES|PEMBAYARAN|PAYMENTS?|KREDIT|CREDITS?|BIAYA|FEES?)"
                 )
                 header_cols = [m.group(0) for m in monetary_col_pattern.finditer(primary_bal_line)]
@@ -519,14 +529,8 @@ def extract_nex_card_billing(
     jatuh_tempo_iso: Optional[str] = layer1.get("jatuhTempo") or layer2.get("jatuhTempo")
     stmt_date_iso: Optional[str] = layer1.get("statementDate") or layer2.get("statementDate")
 
-    tagihan_label = (
-        r"(?:TOTAL\s+TAGIHAN\s+BARU|TAGIHAN\s+BARU|NEW\s+BALANCE|"
-        r"TOTAL\s+NEW\s+BALANCE|TAGIHAN\s+BULAN\s+INI)"
-    )
-    due_label = (
-        r"(?:TANGGAL\s+JATUH\s+TEMPO\s+PEMBAYARAN|JATUH\s+TEMPO\s+PEMBAYARAN|"
-        r"TANGGAL\s+JATUH\s+TEMPO|PAYMENT\s+DUE\s+DATE|JATUH\s+TEMPO|DUE\s+DATE)"
-    )
+    tagihan_label = TAGIHAN_BARU_PATTERN
+    due_label = DUE_DATE_LABEL_PATTERN
     stmt_label = (
         r"(?:TANGGAL\s+CETAK\s+TAGIHAN|TANGGAL\s+TAGIHAN|TANGGAL\s+CETAK|"
         r"STATEMENT\s+DATE|PERIODE\s+TAGIHAN)"
@@ -537,17 +541,6 @@ def extract_nex_card_billing(
         if tagihan_baru is None:
             raw_nominal = _extract_tagged_value(text, tagihan_label, NOMINAL_TOKEN_PATTERN)
             tagihan_baru = parse_nominal_idr(raw_nominal)
-
-        if not jatuh_tempo_iso:
-            raw_due_date = _extract_tagged_value(text, due_label, DATE_TOKEN_PATTERN)
-            jatuh_tempo_iso = parse_date_to_iso(raw_due_date)
-
-        if not stmt_date_iso:
-            try:
-                raw_stmt_date = _extract_tagged_value(text, stmt_label, DATE_TOKEN_PATTERN)
-                stmt_date_iso = parse_date_to_iso(raw_stmt_date)
-            except ValueError:
-                stmt_date_iso = None
     except ValueError:
         snippet = extract_diagnostic_snippet(text)
         if snippet:
@@ -555,6 +548,50 @@ def extract_nex_card_billing(
             for diag_line in snippet:
                 logger.error("DEBUG | %s", diag_line)
         raise
+
+    if not stmt_date_iso:
+        try:
+            raw_stmt_date = _extract_tagged_value(text, stmt_label, DATE_TOKEN_PATTERN)
+            stmt_date_iso = parse_date_to_iso(raw_stmt_date)
+        except ValueError:
+            stmt_date_iso = None
+
+    if not jatuh_tempo_iso:
+        try:
+            raw_due_date = _extract_tagged_value(text, due_label, DATE_TOKEN_PATTERN)
+            jatuh_tempo_iso = parse_date_to_iso(raw_due_date)
+        except ValueError:
+            jatuh_tempo_iso = None
+
+    base_stmt_iso: Optional[str] = stmt_date_iso
+    if not base_stmt_iso and email_date:
+        base_stmt_iso = _try_parse_date(str(email_date).strip())
+
+    # Fallback terkontrol untuk jatuhTempo jika label eksplisit tidak ada di e-Statement
+    if not jatuh_tempo_iso:
+        if base_stmt_iso:
+            base_dt = dt.date.fromisoformat(base_stmt_iso)
+            # Cari tanggal eksplisit dekat blok ringkasan yang berada di siklus jatuh tempo (+7..+45 hari)
+            summary_lines = text.splitlines()[:25]
+            summary_blob = "\n".join(summary_lines)
+            for dt_match in re.finditer(DATE_TOKEN_PATTERN, summary_blob):
+                cand_iso = _try_parse_date(dt_match.group(0))
+                if not cand_iso:
+                    continue
+                cand_dt = dt.date.fromisoformat(cand_iso)
+                diff_days = (cand_dt - base_dt).days
+                if 7 <= diff_days <= 45:
+                    jatuh_tempo_iso = cand_iso
+                    break
+
+        if not jatuh_tempo_iso:
+            cycle_base_iso = base_stmt_iso or dt.date.today().isoformat()
+            cycle_base_dt = dt.date.fromisoformat(cycle_base_iso)
+            jatuh_tempo_iso = (cycle_base_dt + dt.timedelta(days=21)).isoformat()
+            logger.warning(
+                "Jatuh tempo tidak berlabel eksplisit; menggunakan estimasi siklus +21 hari dari tanggal statement (%s).",
+                cycle_base_iso,
+            )
 
     if stmt_date_iso:
         periode = stmt_date_iso[:7]
