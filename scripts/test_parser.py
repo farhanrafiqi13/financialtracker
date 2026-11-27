@@ -12,9 +12,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sync_nex_card_billing import (  # noqa: E402
     DEFAULT_BILL_NAME,
     decode_pdf_to_bytesio,
+    extract_diagnostic_snippet,
     extract_nex_card_billing,
     parse_date_to_iso,
     parse_nominal_idr,
+    redact_sensitive_diagnostic,
 )
 
 
@@ -40,24 +42,29 @@ class TestNominalParser(unittest.TestCase):
 
 
 class TestDateParser(unittest.TestCase):
-    """Uji konversi tanggal format Indonesia, Inggris, slash, dan ISO."""
+    """Uji konversi tanggal format Indonesia, Inggris, singkat, slash, dash, dan ISO."""
 
     def test_indonesian_short_and_full_months(self) -> None:
         self.assertEqual(parse_date_to_iso("15 Des 2026"), "2026-12-15")
         self.assertEqual(parse_date_to_iso("10 Agustus 2026"), "2026-08-10")
         self.assertEqual(parse_date_to_iso("5 Mei 2026"), "2026-05-05")
+        self.assertEqual(parse_date_to_iso("14 Ags 2026"), "2026-08-14")
 
     def test_english_months(self) -> None:
         self.assertEqual(parse_date_to_iso("10 December 2026"), "2026-12-10")
         self.assertEqual(parse_date_to_iso("Dec 15, 2026"), "2026-12-15")
+        self.assertEqual(parse_date_to_iso("10 DEC 2026"), "2026-12-10")
 
-    def test_numeric_formats(self) -> None:
+    def test_short_dash_and_slash_formats(self) -> None:
+        self.assertEqual(parse_date_to_iso("09-DES-26"), "2026-12-09")
+        self.assertEqual(parse_date_to_iso("09/12/26"), "2026-12-09")
+        self.assertEqual(parse_date_to_iso("09-12-26"), "2026-12-09")
         self.assertEqual(parse_date_to_iso("15/12/2026"), "2026-12-15")
         self.assertEqual(parse_date_to_iso("2026-12-15"), "2026-12-15")
 
 
 class TestBriNexCardExtraction(unittest.TestCase):
-    """Uji >= 5 variasi tata letak teks e-Statement Kartu Kredit BRI Nex Card."""
+    """Uji variasi tata letak teks & tabel e-Statement Kartu Kredit BRI Nex Card."""
 
     def test_variation_1_standard_indonesian_layout(self) -> None:
         sample = """
@@ -133,6 +140,72 @@ class TestBriNexCardExtraction(unittest.TestCase):
         self.assertEqual(result["periode"], "2026-12")
         self.assertEqual(result["tagihanBaru"], 3120400)
         self.assertEqual(result["jatuhTempo"], "2027-01-15")
+
+    def test_variation_7_horizontal_table_with_english_subheader(self) -> None:
+        sample = (
+            "Nomor Kartu            Tanggal Tagihan    Jatuh Tempo      Tagihan Baru         Pembayaran Minimum\n"
+            "Card Number            Statement Date     Payment Due Date New Balance          Minimum Payment\n"
+            "5123-1234-5678-9012    25-NOV-26          09-DES-26        Rp 1.785.400,00      Rp 178.540,00\n"
+        )
+        result = extract_nex_card_billing(sample)
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 1785400)
+        self.assertEqual(result["jatuhTempo"], "2026-12-09")
+
+    def test_variation_8_pdfplumber_table_with_bilingual_subheader_row(self) -> None:
+        tables = [
+            [
+                ["Tanggal Tagihan", "Jatuh Tempo", "Tagihan Sebelumnya", "Tagihan Baru", "Pembayaran Minimum"],
+                ["Statement Date", "Payment Due Date", "Previous Balance", "New Balance", "Minimum Payment"],
+                ["24/11/26", "09/12/26", "Rp 600.000,00", "Rp 2.340.500,00", "Rp 234.050,00"],
+            ]
+        ]
+        result = extract_nex_card_billing("RINGKASAN KARTU KREDIT BRI", tables=tables)
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 2340500)
+        self.assertEqual(result["jatuhTempo"], "2026-12-09")
+
+    def test_variation_9_collapsed_single_space_horizontal_table(self) -> None:
+        sample = (
+            "Nomor Kartu Tanggal Tagihan Jatuh Tempo Tagihan Baru Pembayaran Minimum\n"
+            "Card Number Statement Date Payment Due Date New Balance Minimum Payment\n"
+            "5123-1234-5678-9012 25-NOV-26 10 DEC 2026 Rp 1.125.000,00 Rp 112.500,00\n"
+        )
+        result = extract_nex_card_billing(sample)
+        self.assertEqual(result["periode"], "2026-11")
+        self.assertEqual(result["tagihanBaru"], 1125000)
+        self.assertEqual(result["jatuhTempo"], "2026-12-10")
+
+
+class TestDiagnosticRedaction(unittest.TestCase):
+    """Uji redaksi nomor kartu 16 digit pada log diagnostik gagal parse."""
+
+    def test_redact_card_number_variants_preserves_dates(self) -> None:
+        raw = (
+            "Nomor Kartu 5123 4567 8901 2345 dan 5123-4567-8901-2345 "
+            "serta 5123456789012345 pada Tanggal Tagihan 2026-11-25"
+        )
+        redacted = redact_sensitive_diagnostic(raw)
+        self.assertNotIn("5123", redacted)
+        self.assertNotIn("2345", redacted)
+        self.assertEqual(redacted.count("[CARD_REDACTED]"), 3)
+        self.assertIn("2026-11-25", redacted)
+
+    def test_extract_diagnostic_snippet_only_captures_relevant_and_redacted_lines(self) -> None:
+        raw_pdf_text = (
+            "SECRET TOKEN SHOULD NOT APPEAR: xyz\n"
+            "Nomor Kartu: 5123-9876-5432-1098\n"
+            "Jatuh Tempo Pembayaran\n"
+            "5123 9876 5432 1098\n"
+            "Halaman 2 transaksi acak tidak relevan\n"
+        )
+        snippet = extract_diagnostic_snippet(raw_pdf_text)
+        joined = "\n".join(snippet)
+        self.assertIn("Jatuh Tempo Pembayaran", joined)
+        self.assertIn("[CARD_REDACTED]", joined)
+        self.assertNotIn("5123-9876-5432-1098", joined)
+        self.assertNotIn("5123 9876 5432 1098", joined)
+        self.assertNotIn("SECRET TOKEN", joined)
 
 
 class TestBase64BufferDecode(unittest.TestCase):
