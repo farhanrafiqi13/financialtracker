@@ -1757,11 +1757,13 @@
     function renderHeroLiquidBalance() {
       const data = window.flowSyncData;
       if (!data) return;
+      // Saldo likuid murni mutasi rekening (Log_Transaksi_Bank), tidak pernah dikurangi Agenda Tagihan
+      const hasBankSplit = data.summary?.saldoMandiri !== undefined || data.summary?.saldoBRI !== undefined;
       const saldoMandiri = Number(data.summary?.saldoMandiri ?? (data.summary?.saldoSaatIni ?? 0));
       const saldoBRI = Number(data.summary?.saldoBRI ?? 0);
-      const saldoTotal = data.summary?.saldoTotal !== undefined
-        ? Number(data.summary.saldoTotal)
-        : (saldoMandiri + saldoBRI);
+      const saldoTotal = hasBankSplit
+        ? (saldoMandiri + saldoBRI)
+        : Number(data.summary?.saldoTotal ?? 0);
 
       document.getElementById("saldoTotalVal").innerText = fmtIDR(saldoTotal);
       document.getElementById("saldoMandiriVal").innerText = fmtIDR(saldoMandiri);
@@ -1779,6 +1781,35 @@
       const d = parseTransactionDate(dateStr);
       if (!d) return String(dateStr);
       return `${d.getDate()} ${monthShortIndo[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
+    function normalizePeriodeKey(rawPeriode) {
+      if (!rawPeriode) return "";
+      const s = String(rawPeriode).trim();
+      const mPlain = s.match(/^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/);
+      if (mPlain) {
+        return `${mPlain[1]}-${String(Number(mPlain[2])).padStart(2, "0")}`;
+      }
+      const mNamedDate = s.match(/^(?:[A-Za-z]{3},\s*)?(?:[A-Za-z]{3}\s+)?([A-Za-z]{3,12})\s+\d{1,2}\s+(\d{4})\b/);
+      if (mNamedDate && !/Z$/i.test(s)) {
+        const idx = monthTokenLookup[mNamedDate[1].toLowerCase()];
+        if (idx !== undefined) {
+          return `${mNamedDate[2]}-${String(idx + 1).padStart(2, "0")}`;
+        }
+      }
+      const d = parseTransactionDate(s);
+      if (d) {
+        return toMonthKey(d.getFullYear(), d.getMonth());
+      }
+      return s;
+    }
+
+    function formatPeriodeDisplay(rawPeriode) {
+      const key = normalizePeriodeKey(rawPeriode);
+      if (/^\d{4}-\d{2}$/.test(key)) {
+        return formatMonthKeyIndo(key, true);
+      }
+      return key;
     }
 
     function showAgendaError(message) {
@@ -1810,7 +1841,7 @@
     }
 
     function getAgendaItemKey(item) {
-      const periode = String(item?.periode || "");
+      const periode = normalizePeriodeKey(item?.periode || "");
       const nama = String(item?.namaTagihan || "Kartu Kredit BRI Nex Card");
       return `${periode}::${nama}`;
     }
@@ -1916,7 +1947,8 @@
       let html = '<div class="space-y-2.5">';
       list.slice(0, 3).forEach((item) => {
         const nama = item.namaTagihan || "Kartu Kredit BRI Nex Card";
-        const periode = item.periode || "";
+        const periodeKey = normalizePeriodeKey(item.periode || "");
+        const periodeLabel = formatPeriodeDisplay(item.periode || "");
         const tagihanBaru = Math.max(0, Number(item.tagihanBaru ?? item.nominal ?? 0));
         const isPaid = isAgendaItemPaid(item);
         const tanggalLunas = item.tanggalLunas || item.paidAt || item.tglLunas || "";
@@ -1971,7 +2003,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <p class="text-xs font-bold text-slate-100 truncate">${escapeHtml(nama)}</p>
-                <p class="text-[11px] text-slate-300">Jatuh tempo: ${escapeHtml(formatIsoDateIndo(dueRaw))}${periode ? ` • Periode ${escapeHtml(periode)}` : ""}</p>
+                <p class="text-[11px] text-slate-300">Jatuh tempo: ${escapeHtml(formatIsoDateIndo(dueRaw))}${periodeLabel ? ` • Periode ${escapeHtml(periodeLabel)}` : ""}</p>
               </div>
               <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${badgeStyle}">${escapeHtml(countdownText)}</span>
             </div>
@@ -1985,7 +2017,7 @@
               <span class="text-[11px] ${statusMetaClass}">${statusMetaText}</span>
               <button type="button"
                 class="${buttonClass} ${isPending ? "opacity-80 cursor-not-allowed" : ""}"
-                data-periode="${escapeHtml(periode)}"
+                data-periode="${escapeHtml(periodeKey)}"
                 data-nama="${escapeHtml(nama)}"
                 data-next-paid="${isPaid ? "false" : "true"}"
                 aria-pressed="${isPaid ? "true" : "false"}"
@@ -2273,11 +2305,12 @@
       const investTotal = sumNominal(
         monthExpenses.filter((t) => String(t.kategori || "").trim().toLowerCase() === "investasi & tabungan")
       );
+      const hasBankSplit = window.flowSyncData?.summary?.saldoMandiri !== undefined || window.flowSyncData?.summary?.saldoBRI !== undefined;
       const saldoMandiri = Number(window.flowSyncData?.summary?.saldoMandiri ?? 0);
       const saldoBRI = Number(window.flowSyncData?.summary?.saldoBRI ?? 0);
-      const saldoTotal = window.flowSyncData?.summary?.saldoTotal !== undefined
-        ? Number(window.flowSyncData.summary.saldoTotal)
-        : (saldoMandiri + saldoBRI);
+      const saldoTotal = hasBankSplit
+        ? (saldoMandiri + saldoBRI)
+        : Number(window.flowSyncData?.summary?.saldoTotal ?? 0);
 
       const m = latestCalculatedMetrics || { totalScore: 0, predikat: "-", scoreSave: 0, scoreCash: 0, scoreMom: 0 };
 
