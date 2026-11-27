@@ -112,6 +112,9 @@
       #appMain,
       #pinLockOverlay,
       #pinModal,
+      #printReportArea,
+      #uxToast,
+      #syncErrorBanner,
       #drillDownModal,
       #categoryModal,
       #monthPickerModal {
@@ -140,10 +143,10 @@
     }
   </style>
 </head>
-<body class="bg-[#0B0F17] text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500/30">
+<body class="bg-[#0B0F17] text-slate-100 min-h-dvh flex flex-col font-sans selection:bg-indigo-500/30">
 
   <!-- Layar Kunci PIN Lokal (Overlay Awal jika PIN Aktif) -->
-  <div id="pinLockOverlay" class="fixed inset-0 z-[100] bg-[#0B0F17] hidden flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
+  <div id="pinLockOverlay" class="fixed inset-0 z-[100] bg-[#0B0F17] min-h-dvh hidden flex items-center justify-center p-4 overflow-y-auto no-print" role="dialog" aria-modal="true" aria-labelledby="pinLockTitle">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-5">
       <div class="text-center space-y-2">
         <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 mx-auto flex items-center justify-center text-indigo-300">
@@ -173,13 +176,13 @@
 
   <!-- Header & Quick Action Toolbar -->
   <header id="appHeader" class="border-b border-slate-800/80 bg-[#0B0F17]/95 backdrop-blur-md sticky top-0 z-20 shadow-lg shadow-black/20 no-print">
-    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <div class="max-w-2xl lg:max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
           <h1 class="text-lg font-extrabold text-white tracking-tight">FlowSync</h1>
-          <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true"></span>
+          <span id="syncStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" aria-hidden="true"></span>
         </div>
-        <p class="text-xs text-slate-400 truncate" id="txCount">Memuat data...</p>
+        <p class="text-xs text-slate-300 truncate" id="txCount">Memuat data...</p>
       </div>
 
       <div role="toolbar" focusgroup="toolbar wrap" aria-label="Toolbar Aksi Cepat" class="flex items-center gap-1.5 flex-wrap">
@@ -225,63 +228,78 @@
     <p id="toolbarStatus" role="status" class="visually-hidden"></p>
   </header>
 
-  <!-- Konten Utama -->
-  <main id="appMain" class="p-4 flex-1 max-w-2xl mx-auto w-full space-y-4 no-print">
+  <!-- Konten Utama (Mobile-First 1 Kolom, Desktop Adaptive Grid 12 Kolom) -->
+  <main id="appMain" class="p-4 flex-1 max-w-2xl lg:max-w-6xl mx-auto w-full space-y-4 no-print">
+
+    <!-- Banner Status Error Sinkronisasi Non-Blokir dengan Coba Lagi -->
+    <div id="syncErrorBanner" role="alert" class="hidden bg-rose-950 border border-rose-700 rounded-2xl p-3.5 text-rose-100 text-xs flex items-center justify-between gap-3 flex-wrap shadow-lg">
+      <div class="min-w-0 flex-1">
+        <p class="font-bold text-rose-100">Sinkronisasi Google Sheets Gagal</p>
+        <p id="syncErrorDetail" class="text-[11px] text-rose-200 mt-0.5 break-words">Periksa koneksi atau Web App URL Anda.</p>
+      </div>
+      <button type="button" onclick="fetchDataFromSheets(true)" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-rose-800 hover:bg-rose-700 text-white font-bold transition active:scale-95 shrink-0">
+        Coba Lagi
+      </button>
+    </div>
 
     <!-- Navigator Bulan (< Bulan Tahun >) + Filter Waktu Cepat -->
-    <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 space-y-3 shadow-lg" aria-label="Pemilih Bulan dan Rentang Waktu">
-      <div class="flex items-center justify-between gap-2">
-        <button type="button" id="btnPrevMonth" onclick="stepActiveMonth(-1)" aria-label="Bulan Sebelumnya"
-          class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 flex items-center justify-center text-base font-bold transition active:scale-95">
-          <span aria-hidden="true">‹</span>
-        </button>
+    <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-3 lg:p-4 shadow-lg" aria-label="Pemilih Bulan dan Rentang Waktu">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+        <div class="lg:col-span-5 flex items-center justify-between gap-2">
+          <button type="button" id="btnPrevMonth" onclick="stepActiveMonth(-1)" aria-label="Bulan Sebelumnya"
+            class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 flex items-center justify-center text-base font-bold transition active:scale-95">
+            <span aria-hidden="true">‹</span>
+          </button>
 
-        <button type="button" onclick="focusSelectedMonth()" aria-label="Aktifkan filter bulan terpilih"
-          class="flex-1 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-800/70 border border-slate-800/80 text-center transition min-w-0">
-          <span id="activeMonthLabel" class="block text-sm font-bold text-white truncate">Memuat Bulan...</span>
-          <span id="activeMonthSubLabel" class="block text-[11px] text-slate-400 truncate">Periode Aktif KPI, MoM & Skor</span>
-        </button>
+          <button type="button" onclick="focusSelectedMonth()" aria-label="Aktifkan filter bulan terpilih"
+            class="flex-1 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-950/70 hover:bg-slate-800/70 border border-slate-800/80 text-center transition min-w-0">
+            <span id="activeMonthLabel" class="block text-sm font-bold text-white truncate">Memuat Bulan...</span>
+            <span id="activeMonthSubLabel" class="block text-[11px] text-slate-400 truncate">Periode Aktif KPI, MoM &amp; Skor</span>
+          </button>
 
-        <button type="button" id="btnNextMonth" onclick="stepActiveMonth(1)" aria-label="Bulan Berikutnya"
-          class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 flex items-center justify-center text-base font-bold transition active:scale-95">
-          <span aria-hidden="true">›</span>
-        </button>
-      </div>
+          <button type="button" id="btnNextMonth" onclick="stepActiveMonth(1)" aria-label="Bulan Berikutnya"
+            class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 flex items-center justify-center text-base font-bold transition active:scale-95">
+            <span aria-hidden="true">›</span>
+          </button>
+        </div>
 
-      <div class="flex items-center justify-between gap-2 px-0.5 text-xs flex-wrap">
-        <span class="font-semibold text-slate-300 uppercase tracking-wider text-[10px]">Rentang Tampilan</span>
-        <span id="activeFilterBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-950 text-indigo-300 border border-indigo-900/60 font-medium">
-          Semua Bank • Bulan Aktif
-        </span>
-      </div>
+        <div class="lg:col-span-7 space-y-2 min-w-0">
+          <div class="flex items-center justify-between gap-2 px-0.5 text-xs flex-wrap">
+            <span class="font-semibold text-slate-300 uppercase tracking-wider text-[10px]">Rentang Tampilan</span>
+            <span id="activeFilterBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-950 text-indigo-300 border border-indigo-900/60 font-medium">
+              Semua Bank • Bulan Aktif
+            </span>
+          </div>
 
-      <div class="overflow-x-auto no-scrollbar flex items-center gap-2 py-0.5 touch-pan-x" id="timeFilterBar">
-        <button type="button" onclick="setTimeFilter('selected_month')" id="timeFilterSelectedMonth"
-          class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition bg-indigo-600 text-white border border-indigo-500 active:scale-95">
-          Bulan Dipilih
-        </button>
-        <button type="button" onclick="setTimeFilter('all')" id="timeFilterAll"
-          class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
-          Semua
-        </button>
-        <button type="button" onclick="setTimeFilter('today')" id="timeFilterToday"
-          class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
-          Hari Ini
-        </button>
-        <button type="button" onclick="setTimeFilter('7days')" id="timeFilter7Days"
-          class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
-          7 Hari
-        </button>
-        <button type="button" onclick="openMonthPickerModal()" id="timeFilterCustom"
-          class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
-          <span aria-hidden="true">🗓️</span>
-          <span id="customPeriodBtnLabel">Pilih Rentang</span>
-        </button>
+          <div class="overflow-x-auto no-scrollbar flex items-center gap-2 py-0.5 touch-pan-x" id="timeFilterBar">
+            <button type="button" onclick="setTimeFilter('selected_month')" id="timeFilterSelectedMonth"
+              class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center shrink-0 transition bg-indigo-600 text-white border border-indigo-500 active:scale-95">
+              Bulan Dipilih
+            </button>
+            <button type="button" onclick="setTimeFilter('all')" id="timeFilterAll"
+              class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
+              Semua
+            </button>
+            <button type="button" onclick="setTimeFilter('today')" id="timeFilterToday"
+              class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
+              Hari Ini
+            </button>
+            <button type="button" onclick="setTimeFilter('7days')" id="timeFilter7Days"
+              class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
+              7 Hari
+            </button>
+            <button type="button" onclick="openMonthPickerModal()" id="timeFilterCustom"
+              class="min-h-[44px] whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 justify-center shrink-0 transition bg-slate-950 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800 active:scale-95">
+              <span aria-hidden="true">🗓️</span>
+              <span id="customPeriodBtnLabel">Pilih Rentang</span>
+            </button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 1. Grid KPI Utama (4 Kartu Responsif) -->
-    <section aria-label="Ringkasan KPI Utama" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <!-- 1. Grid KPI Utama (4 Kartu Responsif: 1 col HP, 2 col Tablet, 4 col PC) -->
+    <section aria-label="Ringkasan KPI Utama" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
       <!-- Kartu 1: Total Pemasukan (+ MoM Delta) -->
       <button type="button" onclick="openDetailModal('PEMASUKAN')"
         class="text-left bg-slate-900 border border-slate-800 hover:border-emerald-600/60 p-4 rounded-2xl transition flex flex-col justify-between gap-2.5 shadow-lg active:scale-[0.99] min-h-[120px] min-w-0">
@@ -363,228 +381,283 @@
       </button>
     </section>
 
-    <!-- 2. Panel Skor Finansial & Agenda Keuangan Terdekat -->
-    <section class="grid grid-cols-1 md:grid-cols-2 gap-4" aria-label="Skor Finansial dan Agenda Tagihan">
-      <!-- Widget Skor Finansial Otomatis -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3.5 min-w-0">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Skor Finansial</h2>
-            <p id="scoreMonthContext" class="text-[11px] text-slate-400">Evaluasi bulan terpilih</p>
-          </div>
-          <span id="financialScoreBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-950 text-slate-300 border border-slate-800">
-            Menghitung...
-          </span>
-        </div>
-
-        <div class="flex items-center gap-4">
-          <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
-            <svg class="w-20 h-20 -rotate-90" viewBox="0 0 88 88" aria-hidden="true">
-              <circle cx="44" cy="44" r="36" fill="none" stroke="#1e293b" stroke-width="8"></circle>
-              <circle id="scoreRingCircle" cx="44" cy="44" r="36" fill="none" stroke="#10b981" stroke-width="8"
-                stroke-linecap="round" stroke-dasharray="226.19" stroke-dashoffset="226.19"></circle>
-            </svg>
-            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span id="financialScoreVal" class="text-xl font-extrabold text-white leading-none">0</span>
-              <span class="text-[10px] text-slate-400">/100</span>
-            </div>
-          </div>
-
-          <div class="flex-1 space-y-2.5 min-w-0 text-[11px]">
+    <!-- 2. Workspace Analitik (Mobile Stack, Desktop 12-Kolom Proporsional) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start" aria-label="Workspace Analitik Finansial">
+      <!-- Kolom Kiri (5/12 di PC): Skor Finansial, Agenda Tagihan, Input Manual & Pengaturan -->
+      <div class="lg:col-span-5 space-y-4 min-w-0">
+        <!-- Widget Skor Finansial Otomatis -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3.5 min-w-0">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="flex justify-between gap-2 text-slate-300 mb-1">
-                <span class="truncate">Saving & Investasi</span>
-                <span id="scoreSaveVal" class="font-semibold text-white shrink-0">0/45</span>
-              </div>
-              <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
-                <div id="scoreSaveBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+              <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Skor Finansial</h2>
+              <p id="scoreMonthContext" class="text-[11px] text-slate-400">Evaluasi bulan terpilih</p>
+            </div>
+            <span id="financialScoreBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-950 text-slate-300 border border-slate-800">
+              Menghitung...
+            </span>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
+              <svg class="w-20 h-20 -rotate-90" viewBox="0 0 88 88" aria-hidden="true">
+                <circle cx="44" cy="44" r="36" fill="none" stroke="#1e293b" stroke-width="8"></circle>
+                <circle id="scoreRingCircle" cx="44" cy="44" r="36" fill="none" stroke="#10b981" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="226.19" stroke-dashoffset="226.19"></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="financialScoreVal" class="text-xl font-extrabold text-white leading-none">0</span>
+                <span class="text-[10px] text-slate-400">/100</span>
               </div>
             </div>
 
+            <div class="flex-1 space-y-2.5 min-w-0 text-[11px]">
+              <div>
+                <div class="flex justify-between gap-2 text-slate-300 mb-1">
+                  <span class="truncate">Saving &amp; Investasi</span>
+                  <span id="scoreSaveVal" class="font-semibold text-white shrink-0">0/45</span>
+                </div>
+                <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+                  <div id="scoreSaveBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between gap-2 text-slate-300 mb-1">
+                  <span class="truncate">Net Cash Flow</span>
+                  <span id="scoreCashVal" class="font-semibold text-white shrink-0">0/30</span>
+                </div>
+                <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+                  <div id="scoreCashBar" class="h-full bg-blue-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between gap-2 text-slate-300 mb-1">
+                  <span class="truncate">Disiplin Belanja MoM</span>
+                  <span id="scoreMomVal" class="font-semibold text-white shrink-0">0/25</span>
+                </div>
+                <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+                  <div id="scoreMomBar" class="h-full bg-indigo-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Widget Agenda Tagihan Terdekat -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3 min-w-0 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="flex justify-between gap-2 text-slate-300 mb-1">
-                <span class="truncate">Net Cash Flow</span>
-                <span id="scoreCashVal" class="font-semibold text-white shrink-0">0/30</span>
-              </div>
-              <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
-                <div id="scoreCashBar" class="h-full bg-blue-400 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
+              <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Agenda Tagihan Terdekat</h2>
+              <p class="text-[11px] text-slate-400">Checklist pelunasan manual &amp; pengingat jatuh tempo</p>
             </div>
-
-            <div>
-              <div class="flex justify-between gap-2 text-slate-300 mb-1">
-                <span class="truncate">Disiplin Belanja MoM</span>
-                <span id="scoreMomVal" class="font-semibold text-white shrink-0">0/25</span>
-              </div>
-              <div class="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
-                <div id="scoreMomBar" class="h-full bg-indigo-400 rounded-full transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-slate-300 font-medium">Billing</span>
           </div>
-        </div>
-      </div>
 
-      <!-- Widget Agenda Tagihan Terdekat -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-3 min-w-0 flex flex-col justify-between">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Agenda Tagihan Terdekat</h2>
-            <p class="text-[11px] text-slate-400">Checklist pelunasan manual &amp; pengingat jatuh tempo</p>
-          </div>
-          <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-950 border border-slate-800 text-slate-300 font-medium">Billing</span>
-        </div>
-
-        <div id="agendaErrorBanner" role="alert" class="hidden p-2.5 rounded-xl bg-rose-950 border border-rose-700 text-rose-200 text-xs flex items-start justify-between gap-2">
-          <span id="agendaErrorText" class="flex-1 leading-snug"></span>
-          <button type="button" onclick="hideAgendaError()" aria-label="Tutup pesan error agenda"
-            class="min-w-[44px] min-h-[44px] px-2.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-100 font-bold shrink-0">
-            <span aria-hidden="true">✕</span>
-          </button>
-        </div>
-
-        <div id="agendaTagihanContainer" class="flex-1 flex flex-col justify-center">
-          <div class="p-4 rounded-xl bg-slate-950/70 border border-dashed border-slate-800 text-center space-y-1">
-            <p class="text-xs font-semibold text-slate-200">Belum ada agenda tagihan aktif</p>
-            <p class="text-[11px] text-slate-400">Tagihan rutin e-Statement akan tampil otomatis saat tersedia.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. Form Input Manual Transaksi Baru (Pilihan Sumber Rekening) -->
-    <details class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
-      <summary class="p-3.5 text-xs font-semibold text-slate-200 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
-        <span class="flex items-center gap-1.5">
-          <span aria-hidden="true">➕</span>
-          <span>Input Transaksi Baru</span>
-        </span>
-        <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200" aria-hidden="true">▼</span>
-      </summary>
-      <div class="p-4 pt-1 space-y-3.5 border-t border-slate-800/60">
-        <div>
-          <span class="block text-[11px] font-medium text-slate-300 mb-1.5">Sumber Dana / Rekening:</span>
-          <div class="grid grid-cols-2 gap-2" id="sourceAccountToggle">
-            <button type="button" onclick="selectSourceAccount('Livin\' by Mandiri')" id="btnSourceMandiri"
-              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40">
-              <span class="text-sm" aria-hidden="true">🏛️</span>
-              <span>Livin' Mandiri</span>
-            </button>
-            <button type="button" onclick="selectSourceAccount('BRImo')" id="btnSourceBRI"
-              class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-300 hover:text-white">
-              <span class="text-sm" aria-hidden="true">🔵</span>
-              <span>BRImo</span>
+          <div id="agendaErrorBanner" role="alert" class="hidden p-2.5 rounded-xl bg-rose-950 border border-rose-700 text-rose-200 text-xs flex items-start justify-between gap-2">
+            <span id="agendaErrorText" class="flex-1 leading-snug"></span>
+            <button type="button" onclick="hideAgendaError()" aria-label="Tutup pesan error agenda"
+              class="min-w-[44px] min-h-[44px] px-2.5 rounded-lg bg-rose-900/70 hover:bg-rose-800 text-rose-100 font-bold shrink-0">
+              <span aria-hidden="true">✕</span>
             </button>
           </div>
-        </div>
 
-        <div>
-          <label for="notifInput" class="block text-[11px] font-medium text-slate-300 mb-1">Catatan Transaksi:</label>
-          <textarea id="notifInput" rows="2" placeholder="Contoh: Kopi Nako Rp 35.000 QRIS"
-            class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
-        </div>
-
-        <button type="button" onclick="kirimTransaksi()" id="btnKirim"
-          class="w-full min-h-[44px] py-2.5 bg-indigo-600 hover:bg-indigo-500 font-semibold rounded-xl text-xs text-white shadow-sm transition active:scale-95">
-          Simpan Transaksi ke Sheets
-        </button>
-        <p id="statusMsg" class="text-[11px] text-center hidden"></p>
-      </div>
-    </details>
-
-    <!-- 4. Diagram Donut Pengeluaran & Komposisi per Bank -->
-    <section class="bg-slate-900 p-4 rounded-2xl border border-slate-800/80 shadow-lg space-y-3.5">
-      <div class="flex items-center justify-between gap-2">
-        <div class="min-w-0">
-          <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Komposisi Pengeluaran</h2>
-          <p class="text-[11px] text-slate-400 truncate" id="chartFilterSubtitle">Pemisahan pengeluaran per sumber rekening</p>
-        </div>
-        <span id="chartTotalExpense" class="text-xs font-bold text-rose-400 shrink-0">Rp 0</span>
-      </div>
-
-      <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
-        <button type="button" onclick="setBankFilter('all')" id="tabBankAll"
-          class="min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700 active:scale-95">
-          Semua Bank
-        </button>
-        <button type="button" onclick="setBankFilter('mandiri')" id="tabBankMandiri"
-          class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
-          Mandiri
-        </button>
-        <button type="button" onclick="setBankFilter('bri')" id="tabBankBRI"
-          class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
-          BRImo
-        </button>
-      </div>
-
-      <div class="relative w-full aspect-square max-w-[210px] mx-auto flex items-center justify-center my-1">
-        <canvas id="expenseDonutChart" aria-label="Diagram Donut Komposisi Pengeluaran"></canvas>
-        <div id="chartCenterInfo" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-          <span class="text-[11px] text-slate-300 font-medium" id="chartCenterBankLabel">Semua</span>
-          <span id="chartCenterCount" class="text-xs font-bold text-slate-100">0 Pos</span>
-        </div>
-      </div>
-
-      <div class="space-y-1 pt-2 border-t border-slate-800/80">
-        <div class="flex justify-between items-center text-[11px] text-slate-300 uppercase font-semibold pb-1">
-          <span id="categoryListHeaderTitle">Kategori (Klik untuk rincian)</span>
-          <span>Nominal & %</span>
-        </div>
-        <div id="categoryBreakdownList" class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5 text-xs">
-          <p class="text-center text-[11px] text-slate-400 py-3">Menghitung visualisasi pengeluaran...</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. Daftar Riwayat Transaksi -->
-    <details open id="txHistoryDetails" class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
-      <summary class="p-3.5 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
-        <div class="min-w-0 pr-2">
-          <div class="flex items-center gap-2 flex-wrap">
-            <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider" id="feedSectionTitle">Riwayat Transaksi</h2>
-            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 font-medium" id="feedCountBadge">0 Transaksi</span>
+          <div id="agendaTagihanContainer" class="flex-1 flex flex-col justify-center">
+            <div class="p-4 rounded-xl bg-slate-950/70 border border-dashed border-slate-800 text-center space-y-1">
+              <p class="text-xs font-semibold text-slate-200">Belum ada agenda tagihan aktif</p>
+              <p class="text-[11px] text-slate-400">Tagihan rutin e-Statement akan tampil otomatis saat tersedia.</p>
+            </div>
           </div>
-          <p class="text-[11px] text-slate-400 mt-0.5 truncate" id="feedSubtitle">Berdasarkan filter aktif</p>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span class="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-medium flex items-center gap-1.5 transition border border-slate-700">
-            <span id="txToggleText">Sembunyikan</span>
+
+        <!-- Form Input Manual Transaksi Baru -->
+        <details class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
+          <summary class="p-3.5 text-xs font-semibold text-slate-200 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
+            <span class="flex items-center gap-1.5">
+              <span aria-hidden="true">➕</span>
+              <span>Input Transaksi Baru</span>
+            </span>
             <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200" aria-hidden="true">▼</span>
-          </span>
-        </div>
-      </summary>
-      <div class="p-3 pt-0 border-t border-slate-800/60 space-y-2 mt-2">
-        <div id="txList" class="space-y-2">
-          <div class="p-4 text-center text-xs text-slate-400">Menghubungkan ke Google Sheets...</div>
-        </div>
-      </div>
-    </details>
+          </summary>
+          <div class="p-4 pt-1 space-y-3.5 border-t border-slate-800/60">
+            <div>
+              <span class="block text-[11px] font-medium text-slate-300 mb-1.5">Sumber Dana / Rekening:</span>
+              <div class="grid grid-cols-2 gap-2" id="sourceAccountToggle">
+                <button type="button" onclick="selectSourceAccount('Livin\' by Mandiri')" id="btnSourceMandiri"
+                  class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-amber-500/20 border-amber-500/80 text-amber-300 shadow-sm ring-1 ring-amber-500/40">
+                  <span class="text-sm" aria-hidden="true">🏛️</span>
+                  <span>Livin' Mandiri</span>
+                </button>
+                <button type="button" onclick="selectSourceAccount('BRImo')" id="btnSourceBRI"
+                  class="min-h-[44px] py-2.5 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all bg-slate-950 border-slate-800 text-slate-300 hover:text-white">
+                  <span class="text-sm" aria-hidden="true">🔵</span>
+                  <span>BRImo</span>
+                </button>
+              </div>
+            </div>
 
-    <!-- 6. Pengaturan Web App URL & Keamanan PIN -->
-    <details class="bg-slate-900/60 border border-slate-800/80 rounded-xl">
-      <summary class="p-3.5 text-xs text-slate-300 font-medium cursor-pointer select-none hover:text-white transition">Pengaturan Web App URL & Keamanan PIN</summary>
-      <div class="p-3.5 pt-0 space-y-4">
-        <div class="space-y-2">
-          <label for="gasUrlInput" class="block text-xs font-medium text-slate-300">Web App URL Google Apps Script:</label>
-          <input type="password" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
-            class="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500">
-          <button type="button" onclick="simpanUrl()" class="w-full min-h-[44px] py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-200 transition active:scale-95">
-            Simpan URL
-          </button>
-        </div>
+            <div>
+              <label for="notifInput" class="block text-[11px] font-medium text-slate-300 mb-1">Catatan Transaksi:</label>
+              <textarea id="notifInput" rows="2" placeholder="Contoh: Kopi Nako Rp 35.000 QRIS"
+                class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-3 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition"></textarea>
+            </div>
 
-        <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <p class="text-xs font-semibold text-slate-200">Kunci Aplikasi (PIN Lokal SHA-256)</p>
-            <p id="pinSettingsStatusText" class="text-[11px] text-slate-400">Belum diatur</p>
+            <button type="button" onclick="kirimTransaksi()" id="btnKirim"
+              class="w-full min-h-[44px] py-2.5 bg-indigo-600 hover:bg-indigo-500 font-semibold rounded-xl text-xs text-white shadow-sm transition active:scale-95">
+              Simpan Transaksi ke Sheets
+            </button>
+            <p id="statusMsg" class="text-[11px] text-center hidden"></p>
           </div>
-          <button type="button" onclick="openPinSettingsDialog()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
-            Atur / Ubah PIN
-          </button>
-        </div>
+        </details>
+
+        <!-- Pengaturan Web App URL & Keamanan PIN -->
+        <details class="bg-slate-900/60 border border-slate-800/80 rounded-2xl overflow-hidden">
+          <summary class="p-3.5 text-xs text-slate-300 font-medium cursor-pointer select-none hover:text-white transition">Pengaturan Web App URL &amp; Keamanan PIN</summary>
+          <div class="p-3.5 pt-0 space-y-4">
+            <div class="space-y-2">
+              <label for="gasUrlInput" class="block text-xs font-medium text-slate-300">Web App URL Google Apps Script:</label>
+              <input type="password" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec"
+                class="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+              <button type="button" onclick="simpanUrl()" class="w-full min-h-[44px] py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-200 transition active:scale-95">
+                Simpan URL
+              </button>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <p class="text-xs font-semibold text-slate-200">Kunci Aplikasi (PIN Lokal SHA-256)</p>
+                <p id="pinSettingsStatusText" class="text-[11px] text-slate-400">Belum diatur</p>
+              </div>
+              <button type="button" onclick="openPinSettingsDialog()" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition active:scale-95">
+                Atur / Ubah PIN
+              </button>
+            </div>
+          </div>
+        </details>
       </div>
-    </details>
+
+      <!-- Kolom Kanan (7/12 di PC): Komposisi Pengeluaran & Riwayat Transaksi Dapat Dicari -->
+      <div class="lg:col-span-7 space-y-4 min-w-0">
+        <!-- Diagram Donut Pengeluaran & Komposisi per Bank -->
+        <section class="bg-slate-900 p-4 rounded-2xl border border-slate-800/80 shadow-lg space-y-3.5 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider">Komposisi Pengeluaran</h2>
+              <p class="text-[11px] text-slate-400 truncate" id="chartFilterSubtitle">Pemisahan pengeluaran per sumber rekening</p>
+            </div>
+            <span id="chartTotalExpense" class="text-xs font-bold text-rose-400 shrink-0">Rp 0</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs">
+            <button type="button" onclick="setBankFilter('all')" id="tabBankAll"
+              class="min-h-[44px] py-2 px-2 rounded-lg font-semibold text-center transition-all bg-slate-800 text-white shadow-sm border border-slate-700 active:scale-95">
+              Semua Bank
+            </button>
+            <button type="button" onclick="setBankFilter('mandiri')" id="tabBankMandiri"
+              class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
+              Mandiri
+            </button>
+            <button type="button" onclick="setBankFilter('bri')" id="tabBankBRI"
+              class="min-h-[44px] py-2 px-2 rounded-lg font-medium text-center transition-all text-slate-300 hover:text-white active:scale-95">
+              BRImo
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center pt-1">
+            <div class="md:col-span-5 relative w-full aspect-square max-w-[205px] mx-auto flex items-center justify-center">
+              <canvas id="expenseDonutChart" aria-label="Diagram Donut Komposisi Pengeluaran"></canvas>
+              <div id="chartCenterInfo" class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+                <span class="text-[11px] text-slate-300 font-medium" id="chartCenterBankLabel">Semua</span>
+                <span id="chartCenterCount" class="text-xs font-bold text-slate-100">0 Pos</span>
+              </div>
+            </div>
+
+            <div class="md:col-span-7 space-y-1.5 min-w-0">
+              <div class="flex justify-between items-center text-[11px] text-slate-300 uppercase font-semibold pb-1 border-b border-slate-800/80">
+                <span id="categoryListHeaderTitle">Kategori (Klik rincian)</span>
+                <span>Nominal &amp; %</span>
+              </div>
+              <div id="categoryBreakdownList" class="space-y-1.5 max-h-64 overflow-y-auto pr-0.5 text-xs">
+                <p class="text-center text-[11px] text-slate-400 py-3">Menghitung visualisasi pengeluaran...</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Daftar Riwayat Transaksi dengan Pencarian Cepat (/) & Filter Tipe -->
+        <details open id="txHistoryDetails" class="bg-slate-900/90 border border-slate-800/80 rounded-2xl overflow-hidden group shadow-lg">
+          <summary class="p-3.5 cursor-pointer flex justify-between items-center select-none hover:bg-slate-800/50 transition">
+            <div class="min-w-0 pr-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-xs font-semibold text-slate-200 uppercase tracking-wider" id="feedSectionTitle">Riwayat Transaksi</h2>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 border border-slate-700 font-medium" id="feedCountBadge">0 Transaksi</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate" id="feedSubtitle">Berdasarkan filter aktif</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-200 font-medium flex items-center gap-1.5 transition border border-slate-700">
+                <span id="txToggleText">Sembunyikan</span>
+                <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200" aria-hidden="true">▼</span>
+              </span>
+            </div>
+          </summary>
+
+          <div class="p-3.5 pt-2 border-t border-slate-800/60 space-y-3">
+            <!-- Pencarian & Filter Tipe Arus Kas -->
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="relative flex-1 min-w-0">
+                <label for="txSearchInput" class="visually-hidden">Cari riwayat transaksi</label>
+                <input id="txSearchInput" type="search" oninput="handleTxSearchInput(this.value)"
+                  placeholder="Cari merchant atau kategori (tekan /)"
+                  class="w-full min-h-[44px] bg-slate-950 border border-slate-800 rounded-xl pl-3.5 pr-11 py-2 text-xs text-slate-100 placeholder-slate-400 focus:outline-none focus:border-indigo-500">
+                <button type="button" id="btnClearTxSearch" onclick="clearTxSearch()" aria-label="Hapus kata pencarian"
+                  class="hidden absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 flex items-center justify-center text-xs font-bold">
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 rounded-xl border border-slate-800 text-xs shrink-0" role="group" aria-label="Filter tipe transaksi">
+                <button type="button" id="txTypeAll" onclick="setTxTypeFilter('all')"
+                  class="min-h-[38px] px-3 py-1.5 rounded-lg font-semibold bg-slate-800 text-white border border-slate-700 transition">
+                  Semua
+                </button>
+                <button type="button" id="txTypeMasuk" onclick="setTxTypeFilter('PEMASUKAN')"
+                  class="min-h-[38px] px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition">
+                  Masuk
+                </button>
+                <button type="button" id="txTypeKeluar" onclick="setTxTypeFilter('PENGELUARAN')"
+                  class="min-h-[38px] px-3 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition">
+                  Keluar
+                </button>
+              </div>
+            </div>
+
+            <div id="txList" class="space-y-2 lg:max-h-[540px] lg:overflow-y-auto lg:pr-1">
+              <div class="p-4 text-center text-xs text-slate-400">Menghubungkan ke Google Sheets...</div>
+            </div>
+
+            <div id="txShowMoreWrap" class="hidden pt-1">
+              <button type="button" id="btnToggleShowAllTx" onclick="toggleShowAllTx()"
+                class="w-full min-h-[44px] py-2 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 transition active:scale-95">
+                Tampilkan Semua Transaksi
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
 
   </main>
+
+  <!-- Toast Notifikasi Non-Blokir -->
+  <div id="uxToast" role="status" aria-live="polite"
+    class="hidden fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-40 bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl px-4 py-3 shadow-2xl text-xs flex items-center justify-between gap-3 no-print">
+    <span id="uxToastText" class="font-medium leading-snug"></span>
+    <button type="button" onclick="hideToast()" aria-label="Tutup notifikasi"
+      class="min-w-[36px] min-h-[36px] rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold shrink-0">
+      <span aria-hidden="true">✕</span>
+    </button>
+  </div>
 
   <!-- Area Cetak PDF Bulanan Profesional (@media print) -->
   <section id="printReportArea" class="hidden" aria-label="Dokumen Laporan Keuangan Bulanan">
@@ -649,7 +722,7 @@
 
   <!-- Modal Drill-Down (Total Masuk / Total Keluar) -->
   <div id="drillDownModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200 no-print" onclick="handleBackdropClick(event)">
-    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85dvh] sm:max-h-[80dvh] flex flex-col shadow-2xl overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2">
@@ -676,7 +749,7 @@
 
   <!-- Modal Rincian Transaksi per Kategori -->
   <div id="categoryModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex flex-col justify-end sm:justify-center p-0 sm:p-4 transition-opacity duration-200 no-print" onclick="handleCategoryBackdropClick(event)">
-    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+    <div class="w-full max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-2xl max-h-[85dvh] sm:max-h-[80dvh] flex flex-col shadow-2xl overflow-hidden">
       <div class="p-4 border-b border-slate-800 flex justify-between items-start bg-slate-900 sticky top-0 z-10">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
@@ -1259,6 +1332,102 @@
       }
     }
 
+    let txSearchQuery = "";
+    let txTypeFilter = "all"; // 'all' | 'PEMASUKAN' | 'PENGELUARAN'
+    let showAllTx = false;
+    let uxToastTimer = null;
+
+    function showToast(message, tone = "info") {
+      const toast = document.getElementById("uxToast");
+      const textEl = document.getElementById("uxToastText");
+      if (!toast || !textEl) return;
+
+      const toneBorder = tone === "error"
+        ? "border-rose-700 bg-rose-950 text-rose-100"
+        : (tone === "success" ? "border-emerald-700 bg-emerald-950 text-emerald-100" : "border-slate-700 bg-slate-900 text-slate-100");
+      toast.className = `fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-40 rounded-2xl px-4 py-3 shadow-2xl text-xs flex items-center justify-between gap-3 no-print border ${toneBorder}`;
+      textEl.textContent = message;
+
+      if (uxToastTimer) clearTimeout(uxToastTimer);
+      uxToastTimer = setTimeout(() => {
+        hideToast();
+      }, 3400);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById("uxToast");
+      if (toast) toast.classList.add("hidden");
+      if (uxToastTimer) {
+        clearTimeout(uxToastTimer);
+        uxToastTimer = null;
+      }
+    }
+
+    function setSyncStatusUI(state, labelText) {
+      const dot = document.getElementById("syncStatusDot");
+      const countEl = document.getElementById("txCount");
+      const errBanner = document.getElementById("syncErrorBanner");
+      const errDetail = document.getElementById("syncErrorDetail");
+
+      if (dot) {
+        if (state === "loading") {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0";
+        } else if (state === "error") {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0";
+        } else {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0";
+        }
+      }
+      if (countEl && labelText) {
+        countEl.innerText = labelText;
+      }
+      if (errBanner) {
+        if (state === "error") {
+          if (errDetail && labelText) errDetail.textContent = labelText;
+          errBanner.classList.remove("hidden");
+        } else {
+          errBanner.classList.add("hidden");
+        }
+      }
+    }
+
+    function renderInitialSkeletons() {
+      const txListEl = document.getElementById("txList");
+      const breakdownEl = document.getElementById("categoryBreakdownList");
+      const agendaEl = document.getElementById("agendaTagihanContainer");
+
+      if (txListEl) {
+        txListEl.innerHTML = Array.from({ length: 4 }).map(() => `
+          <div class="bg-slate-950/75 border border-slate-800/80 p-3 rounded-xl flex justify-between items-center gap-3 animate-pulse">
+            <div class="space-y-2 flex-1">
+              <div class="h-3 w-36 bg-slate-800 rounded"></div>
+              <div class="h-2.5 w-24 bg-slate-800/80 rounded"></div>
+            </div>
+            <div class="h-3.5 w-20 bg-slate-800 rounded shrink-0"></div>
+          </div>
+        `).join("");
+      }
+
+      if (breakdownEl) {
+        breakdownEl.innerHTML = Array.from({ length: 4 }).map(() => `
+          <div class="min-h-[44px] py-2.5 px-3 rounded-xl bg-slate-950/80 border border-slate-800/80 flex items-center justify-between animate-pulse">
+            <div class="h-3 w-28 bg-slate-800 rounded"></div>
+            <div class="h-3 w-16 bg-slate-800/80 rounded"></div>
+          </div>
+        `).join("");
+      }
+
+      if (agendaEl) {
+        agendaEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 space-y-2.5 animate-pulse">
+            <div class="h-3.5 w-44 bg-slate-800 rounded"></div>
+            <div class="h-3 w-32 bg-slate-800/80 rounded"></div>
+            <div class="h-9 w-full bg-slate-800/60 rounded-xl mt-2"></div>
+          </div>
+        `;
+      }
+    }
+
     // ===========================
     // INISIALISASI DOM
     // ===========================
@@ -1289,8 +1458,9 @@
         document.getElementById("gasUrlInput").value = savedUrl;
         fetchDataFromSheets(false);
       } else {
+        setSyncStatusUI("error", "Menunggu Web App URL di Pengaturan");
         document.getElementById("txList").innerHTML =
-          '<div class="p-4 text-center text-xs text-amber-300">Harap masukkan dan simpan Web App URL di menu Pengaturan bawah.</div>';
+          '<div class="p-4 text-center text-xs text-amber-300">Harap masukkan dan simpan Web App URL di menu Pengaturan.</div>';
         document.getElementById("categoryBreakdownList").innerHTML =
           '<div class="p-4 text-center text-xs text-slate-400">Masukkan Web App URL untuk menampilkan grafik pengeluaran.</div>';
       }
@@ -1311,10 +1481,34 @@
       }
 
       window.addEventListener("keydown", (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+        const overlayOpen = !document.getElementById("pinLockOverlay")?.classList.contains("hidden");
+
         if (e.key === "Escape") {
           closeDetailModal();
           closeCategoryModal();
           closeMonthPickerModal();
+          const searchInput = document.getElementById("txSearchInput");
+          if (searchInput && document.activeElement === searchInput) {
+            if (txSearchQuery) {
+              clearTxSearch();
+            } else {
+              searchInput.blur();
+            }
+          }
+          return;
+        }
+
+        if (e.key === "/" && !isTyping && !overlayOpen) {
+          e.preventDefault();
+          const detailsEl = document.getElementById("txHistoryDetails");
+          if (detailsEl) detailsEl.open = true;
+          const searchInput = document.getElementById("txSearchInput");
+          if (searchInput) {
+            searchInput.focus();
+            searchInput.select();
+          }
         }
       });
     });
@@ -1335,9 +1529,12 @@
 
     function simpanUrl() {
       const url = document.getElementById("gasUrlInput").value.trim();
-      if (!url) return alert("URL tidak boleh kosong!");
+      if (!url) {
+        showToast("Web App URL tidak boleh kosong.", "error");
+        return;
+      }
       localStorage.setItem("gas_webhook_url", url);
-      alert("URL tersimpan! Memuat data...");
+      showToast("Web App URL disimpan. Menyinkronkan data...", "success");
       fetchDataFromSheets(false);
     }
 
@@ -2036,17 +2233,80 @@
       container.innerHTML = html;
     }
 
+    function handleTxSearchInput(value) {
+      txSearchQuery = String(value || "");
+      showAllTx = false;
+      const clearBtn = document.getElementById("btnClearTxSearch");
+      if (clearBtn) clearBtn.classList.toggle("hidden", txSearchQuery.trim() === "");
+      renderTransactionFeed();
+    }
+
+    function clearTxSearch() {
+      txSearchQuery = "";
+      showAllTx = false;
+      const input = document.getElementById("txSearchInput");
+      if (input) input.value = "";
+      const clearBtn = document.getElementById("btnClearTxSearch");
+      if (clearBtn) clearBtn.classList.add("hidden");
+      renderTransactionFeed();
+    }
+
+    function setTxTypeFilter(type) {
+      txTypeFilter = ["PEMASUKAN", "PENGELUARAN"].includes(type) ? type : "all";
+      showAllTx = false;
+      const map = [
+        { id: "txTypeAll", key: "all", active: "bg-slate-800 text-slate-100 border-slate-600 shadow-sm", inactive: "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200" },
+        { id: "txTypeMasuk", key: "PEMASUKAN", active: "bg-emerald-950/70 text-emerald-300 border-emerald-700/70 shadow-sm", inactive: "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200" },
+        { id: "txTypeKeluar", key: "PENGELUARAN", active: "bg-rose-950/70 text-rose-300 border-rose-700/70 shadow-sm", inactive: "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200" }
+      ];
+      map.forEach((item) => {
+        const el = document.getElementById(item.id);
+        if (!el) return;
+        const isActive = txTypeFilter === item.key;
+        el.setAttribute("aria-pressed", isActive ? "true" : "false");
+        item.active.split(" ").concat(item.inactive.split(" ")).forEach((cls) => el.classList.remove(cls));
+        (isActive ? item.active : item.inactive).split(" ").forEach((cls) => el.classList.add(cls));
+      });
+      renderTransactionFeed();
+    }
+
+    function toggleShowAllTx() {
+      showAllTx = !showAllTx;
+      renderTransactionFeed();
+    }
+
     // Render Feed Transaksi
     function renderTransactionFeed() {
       const txListEl = document.getElementById("txList");
       const feedCountBadge = document.getElementById("feedCountBadge");
       const feedSubtitle = document.getElementById("feedSubtitle");
+      const showMoreWrap = document.getElementById("txShowMoreWrap");
+      const btnShowMore = document.getElementById("btnToggleShowAllTx");
       const filterDesc = getActiveFilterDescription();
 
       if (feedSubtitle) feedSubtitle.innerText = filterDesc;
-      if (feedCountBadge) feedCountBadge.innerText = `${filteredAllTransactions.length} Transaksi`;
+
+      const query = txSearchQuery.trim().toLowerCase();
+      const matched = filteredAllTransactions.filter((rawT) => {
+        const t = normalizeExpenseItem(rawT);
+        const tipeUpper = (t.tipe || "").toUpperCase();
+        if (txTypeFilter !== "all" && tipeUpper !== txTypeFilter) return false;
+        if (!query) return true;
+        const haystack = [
+          t.merchant || "",
+          t.kategori || "",
+          t.aplikasi || "",
+          t.waktu || "",
+          t.pesan || "",
+          isPrivacyMode ? "" : String(Math.abs(Number(t.nominal)) || "")
+        ].join(" ").toLowerCase();
+        return haystack.includes(query);
+      });
+
+      if (feedCountBadge) feedCountBadge.innerText = `${matched.length} Transaksi`;
 
       if (filteredAllTransactions.length === 0) {
+        if (showMoreWrap) showMoreWrap.classList.add("hidden");
         txListEl.innerHTML = `
           <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
             <span class="text-3xl block" aria-hidden="true">📅</span>
@@ -2057,8 +2317,26 @@
         return;
       }
 
+      if (matched.length === 0) {
+        if (showMoreWrap) showMoreWrap.classList.add("hidden");
+        txListEl.innerHTML = `
+          <div class="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-8 text-center space-y-3">
+            <span class="text-3xl block" aria-hidden="true">🔍</span>
+            <div class="space-y-1">
+              <p class="text-xs font-semibold text-slate-200">Tidak ada transaksi yang cocok</p>
+              <p class="text-[11px] text-slate-400">Coba kata kunci lain atau reset filter tipe transaksi.</p>
+            </div>
+            <button type="button" onclick="clearTxSearch(); setTxTypeFilter('all');" class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+              Reset Pencarian
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const visibleRows = showAllTx ? matched : matched.slice(0, 30);
       let html = "";
-      filteredAllTransactions.slice(0, 30).forEach((rawT) => {
+      visibleRows.forEach((rawT) => {
         const t = normalizeExpenseItem(rawT);
         const isMasuk = (t.tipe || "").toUpperCase() === "PEMASUKAN";
         const color = isMasuk ? "text-emerald-400" : "text-slate-100";
@@ -2082,6 +2360,15 @@
         `;
       });
       txListEl.innerHTML = html;
+
+      if (showMoreWrap && btnShowMore) {
+        if (matched.length > 30) {
+          showMoreWrap.classList.remove("hidden");
+          btnShowMore.innerText = showAllTx ? "Ringkas 30 Teratas" : `Tampilkan Semua (${matched.length})`;
+        } else {
+          showMoreWrap.classList.add("hidden");
+        }
+      }
     }
 
     function refreshExpenseChartAndCategories() {
@@ -2212,19 +2499,43 @@
       }
     }
 
+    function formatSyncClockWIB(dateObj = new Date()) {
+      try {
+        const parts = new Intl.DateTimeFormat("id-ID", {
+          timeZone: "Asia/Jakarta",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }).formatToParts(dateObj);
+        const h = parts.find((p) => p.type === "hour")?.value || "00";
+        const m = parts.find((p) => p.type === "minute")?.value || "00";
+        return `${h}:${m} WIB`;
+      } catch (_err) {
+        const hh = String(dateObj.getHours()).padStart(2, "0");
+        const mm = String(dateObj.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm} WIB`;
+      }
+    }
+
     // Fetch Data dari Google Sheets
     async function fetchDataFromSheets(isRefresh = false) {
       const url = localStorage.getItem("gas_webhook_url");
       if (!url) return;
 
       const txListEl = document.getElementById("txList");
-      const txCountEl = document.getElementById("txCount");
+      const btnRefresh = document.getElementById("btnRefresh");
       const refreshIcon = document.getElementById("refreshIcon");
       const refreshText = document.getElementById("refreshText");
 
+      setSyncStatusUI("loading", isRefresh ? "Menyinkronkan Gmail & Sheets..." : "Memuat data...");
+      if (!window.flowSyncData) {
+        renderInitialSkeletons();
+      }
+      if (btnRefresh) btnRefresh.disabled = true;
+
       if (isRefresh) {
-        refreshIcon.classList.add("animate-spin");
-        refreshText.innerText = "Sinkron...";
+        if (refreshIcon) refreshIcon.classList.add("animate-spin");
+        if (refreshText) refreshText.innerText = "Sinkron...";
       }
 
       try {
@@ -2263,18 +2574,32 @@
           renderAgendaTagihan();
 
           const countVal = data.totalTransactions || allTransactionsData.length;
-          txCountEl.innerText = `${countVal} Transaksi Tersinkron`;
+          setSyncStatusUI("synced", `${countVal} Transaksi • Sinkron ${formatSyncClockWIB()}`);
+          if (isRefresh) {
+            showToast("Data berhasil disinkronkan.", "success");
+          }
 
           updateActiveMonthUI();
           applyFilters();
         } else {
-          txListEl.innerHTML = '<div class="p-4 text-center text-xs text-rose-400">Gagal memuat data dari spreadsheet.</div>';
+          const errMsg = data?.message || "Gagal memuat data dari Google Sheets.";
+          setSyncStatusUI("error", errMsg);
+          showToast(errMsg, "error");
+          if (!window.flowSyncData && txListEl) {
+            txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">${escapeHtml(errMsg)}</div>`;
+          }
         }
       } catch (err) {
-        txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">Error koneksi: ${escapeHtml(err.message)}</div>`;
+        const errMsg = `Error koneksi: ${err?.message || "jaringan terputus"}`;
+        setSyncStatusUI("error", errMsg);
+        showToast("Sinkronisasi gagal. Periksa koneksi lalu coba lagi.", "error");
+        if (!window.flowSyncData && txListEl) {
+          txListEl.innerHTML = `<div class="p-4 text-center text-xs text-rose-400">${escapeHtml(errMsg)}</div>`;
+        }
       } finally {
-        refreshIcon.classList.remove("animate-spin");
-        refreshText.innerText = "Sinkron";
+        if (btnRefresh) btnRefresh.disabled = false;
+        if (refreshIcon) refreshIcon.classList.remove("animate-spin");
+        if (refreshText) refreshText.innerText = "Sinkron";
       }
     }
 
@@ -2606,7 +2931,14 @@
       const statusMsg = document.getElementById("statusMsg");
       const btn = document.getElementById("btnKirim");
 
-      if (!webhookUrl || !text) return alert("Isi teks catatan transaksi terlebih dahulu!");
+      if (!webhookUrl) {
+        showToast("Simpan Web App URL di Pengaturan terlebih dahulu.", "error");
+        return;
+      }
+      if (!text) {
+        showToast("Isi teks catatan transaksi terlebih dahulu!", "error");
+        return;
+      }
 
       btn.disabled = true;
       btn.innerText = "Memproses...";
@@ -2629,6 +2961,7 @@
 
         statusMsg.innerText = "Transaksi berhasil dicatat!";
         statusMsg.className = "text-xs text-center text-emerald-400 block font-medium";
+        showToast("Transaksi berhasil dikirim ke Google Sheets.", "success");
         document.getElementById("notifInput").value = "";
         setTimeout(() => {
           fetchDataFromSheets(false);
@@ -2636,6 +2969,7 @@
       } catch (err) {
         statusMsg.innerText = "Gagal: " + err.message;
         statusMsg.className = "text-xs text-center text-rose-400 block";
+        showToast("Gagal mengirim transaksi: " + err.message, "error");
       } finally {
         btn.disabled = false;
         btn.innerText = "Simpan Transaksi ke Sheets";
