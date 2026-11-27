@@ -311,10 +311,20 @@
     html[data-theme="light"] .group:hover .group-hover\:text-white {
       color: #0F172A;
     }
+    html[data-theme="light"] .text-emerald-100,
     html[data-theme="light"] .text-emerald-200,
     html[data-theme="light"] .text-emerald-300,
     html[data-theme="light"] .text-emerald-400 {
       color: #047857;
+    }
+    html[data-theme="light"] .bg-emerald-400 {
+      background-color: #047857;
+    }
+    html[data-theme="light"] .bg-blue-400 {
+      background-color: #1D4ED8;
+    }
+    html[data-theme="light"] .bg-indigo-400 {
+      background-color: #4338CA;
     }
     html[data-theme="light"] .bg-emerald-950,
     html[data-theme="light"] .bg-emerald-950\/80,
@@ -1486,7 +1496,7 @@
           <h2 id="modalTitle" class="text-base font-bold text-white mt-1">Daftar Transaksi</h2>
           <p id="modalSubtitle" class="text-xs text-slate-300">Total: Rp 0 • 0 transaksi</p>
         </div>
-        <button type="button" onclick="closeDetailModal()" aria-label="Tutup jendela rincian transaksi"
+        <button type="button" id="btnCloseDetailModalTop" onclick="closeDetailModal()" aria-label="Tutup jendela rincian transaksi"
           class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M18 6L6 18"></path>
@@ -1517,7 +1527,7 @@
           <h2 id="catModalTitle" class="text-base font-bold text-white mt-1">Nama Kategori</h2>
           <p id="catModalSubtitle" class="text-xs text-slate-300">Total: Rp 0 • 0 transaksi</p>
         </div>
-        <button type="button" onclick="closeCategoryModal()" aria-label="Tutup jendela rincian kategori"
+        <button type="button" id="btnCloseCategoryModalTop" onclick="closeCategoryModal()" aria-label="Tutup jendela rincian kategori"
           class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M18 6L6 18"></path>
@@ -1554,7 +1564,7 @@
             <p class="text-[11px] text-slate-300">Filter transaksi antar-bulan kalender</p>
           </div>
         </div>
-        <button type="button" onclick="closeMonthPickerModal()" aria-label="Tutup pemilih periode"
+        <button type="button" id="btnCloseMonthPickerModalTop" onclick="closeMonthPickerModal()" aria-label="Tutup pemilih periode"
           class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path d="M18 6L6 18"></path>
@@ -1669,9 +1679,7 @@
       isPrivacyMode = false;
     }
 
-    // ===========================
-    // THEME MANAGEMENT (DARK / LIGHT / SYSTEM)
-    // ===========================
+    // Theme management (dark, light, system)
     function getSystemResolvedTheme() {
       if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
         return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
@@ -1775,9 +1783,7 @@
       setThemePreference(next);
     }
 
-    // ===========================
-    // MULTI-VIEW ROUTER (5 VIEWS)
-    // ===========================
+    // Client-side multi-view router across 5 primary views
     function switchView(viewId) {
       const cleanKey = String(viewId || "dashboard").replace(/^view-/, "").toLowerCase();
       const targetKey = VIEW_METADATA[cleanKey] ? cleanKey : "dashboard";
@@ -2030,9 +2036,7 @@
       "#06b6d4", "#f97316", "#14b8a6", "#a855f7", "#38bdf8", "#fbbf24"
     ];
 
-    // ===========================
-    // PRIVACY MODE & SHA-256 PIN
-    // ===========================
+    // Privacy mode masking and local SHA-256 PIN lock
     function updatePrivacyUI() {
       const btn = document.getElementById("btnPrivacyMode");
       const label = document.getElementById("privacyBtnText");
@@ -2408,9 +2412,7 @@
       if (agendaDashEl) agendaDashEl.innerHTML = agendaSkeleton;
     }
 
-    // ===========================
-    // INISIALISASI DOM
-    // ===========================
+    // DOM initialization and keyboard listeners
     document.addEventListener("DOMContentLoaded", () => {
       applyTheme(currentThemePref);
       updatePrivacyUI();
@@ -2542,9 +2544,7 @@
       fetchDataFromSheets(false);
     }
 
-    // ===========================
-    // NAVIGATOR BULAN & FILTER
-    // ===========================
+    // Month navigation and bank/time filters
     function updateActiveMonthUI() {
       const labelEl = document.getElementById("activeMonthLabel");
       const subEl = document.getElementById("activeMonthSubLabel");
@@ -2733,13 +2733,18 @@
     function openMonthPickerModal() {
       const modal = document.getElementById("monthPickerModal");
       if (!modal) return;
+      lastFocusedBeforeModal = typeof document !== "undefined" ? document.activeElement : null;
       modal.classList.remove("hidden");
+      setBackgroundInert(true);
+      focusModalControl("btnCloseMonthPickerModalTop");
     }
 
     function closeMonthPickerModal() {
       const modal = document.getElementById("monthPickerModal");
-      if (!modal) return;
+      if (!modal || (modal.classList && modal.classList.contains("hidden"))) return;
       modal.classList.add("hidden");
+      setBackgroundInert(false);
+      restoreModalTriggerFocus();
     }
 
     function handleMonthPickerBackdropClick(e) {
@@ -2785,9 +2790,7 @@
       applyFilters();
     }
 
-    // ===========================
-    // KALKULASI KPI, MoM & SKOR
-    // ===========================
+    // Monthly KPI, MoM delta, and financial score calculations
     function sumNominal(list) {
       return list.reduce((acc, t) => acc + (Math.abs(Number(t.nominal)) || 0), 0);
     }
@@ -3076,9 +3079,7 @@
       document.getElementById("saldoBRIVal").innerText = fmtIDR(saldoBRI);
     }
 
-    // ===========================
-    // AGENDA TAGIHAN TERDEKAT (CHECKLIST INTERAKTIF)
-    // ===========================
+    // Agenda Tagihan Terdekat manual checklist handlers
     const pendingAgendaToggles = new Set();
     let agendaErrorTimer = null;
 
@@ -3586,7 +3587,7 @@
           const color = backgroundColors[idx];
 
           listHtml += `
-            <button type="button" onclick="openCategoryModal('${escapeHtml(cat)}')"
+            <button type="button" data-category="${escapeHtml(cat)}" onclick="openCategoryModal(this.dataset.category)"
               class="w-full text-left flex items-center justify-between py-2.5 px-3 rounded-xl bg-slate-950/80 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition text-xs group min-h-[44px]">
               <div class="flex items-center gap-2.5 min-w-0 pr-2">
                 <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${color}"></span>
@@ -3786,9 +3787,7 @@
       }
     }
 
-    // ===========================
-    // EXPORT PDF BULANAN
-    // ===========================
+    // Monthly PDF print report builder
     function buildPrintReport() {
       const printEl = document.getElementById("printReportArea");
       if (!printEl) return;
@@ -3941,9 +3940,22 @@
       window.print();
     }
 
-    // ===========================
-    // MODAL DRILL-DOWN
-    // ===========================
+    // Drill-down modal state and focus management
+    let lastFocusedBeforeModal = null;
+
+    function focusModalControl(btnId) {
+      const target = document.getElementById(btnId);
+      if (target && typeof target.focus === "function") {
+        target.focus();
+      }
+    }
+
+    function restoreModalTriggerFocus() {
+      if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+        lastFocusedBeforeModal.focus();
+      }
+      lastFocusedBeforeModal = null;
+    }
     function openDetailModal(type) {
       const modal = document.getElementById("drillDownModal");
       const modalTitle = document.getElementById("modalTitle");
@@ -4017,12 +4029,18 @@
         modalTxList.innerHTML = listHtml;
       }
 
+      lastFocusedBeforeModal = typeof document !== "undefined" ? document.activeElement : null;
       modal.classList.remove("hidden");
+      setBackgroundInert(true);
+      focusModalControl("btnCloseDetailModalTop");
     }
 
     function closeDetailModal() {
       const modal = document.getElementById("drillDownModal");
-      if (modal) modal.classList.add("hidden");
+      if (!modal || (modal.classList && modal.classList.contains("hidden"))) return;
+      modal.classList.add("hidden");
+      setBackgroundInert(false);
+      restoreModalTriggerFocus();
     }
 
     function handleBackdropClick(e) {
@@ -4092,12 +4110,18 @@
         catModalTxList.innerHTML = listHtml;
       }
 
+      lastFocusedBeforeModal = typeof document !== "undefined" ? document.activeElement : null;
       modal.classList.remove("hidden");
+      setBackgroundInert(true);
+      focusModalControl("btnCloseCategoryModalTop");
     }
 
     function closeCategoryModal() {
       const modal = document.getElementById("categoryModal");
-      if (modal) modal.classList.add("hidden");
+      if (!modal || (modal.classList && modal.classList.contains("hidden"))) return;
+      modal.classList.add("hidden");
+      setBackgroundInert(false);
+      restoreModalTriggerFocus();
     }
 
     function handleCategoryBackdropClick(e) {
